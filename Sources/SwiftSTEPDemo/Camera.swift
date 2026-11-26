@@ -22,9 +22,15 @@ final class Camera {
 
     static let worldUp = SIMD3<Float>(0, 0, 1)
 
-    var right: SIMD3<Float> { orientation.act(SIMD3<Float>(1, 0, 0)) }
-    var up: SIMD3<Float> { orientation.act(SIMD3<Float>(0, 1, 0)) }
-    var back: SIMD3<Float> { orientation.act(SIMD3<Float>(0, 0, 1)) }
+    var right: SIMD3<Float> {
+        orientation.act(SIMD3<Float>(1, 0, 0))
+    }
+    var up: SIMD3<Float> {
+        orientation.act(SIMD3<Float>(0, 1, 0))
+    }
+    var back: SIMD3<Float> {
+        orientation.act(SIMD3<Float>(0, 0, 1))
+    }
 
     /// Direction toward the light: a headlight up and to the left of the view direction, so
     /// faces square to the view still show form.
@@ -34,13 +40,18 @@ final class Camera {
 
     /// Frames a sphere: centres on it and sizes the view and clip range to its radius.
     func fit(center: SIMD3<Float>, radius: Float, padding: Float = 1.2) {
-        guard radius.isFinite, radius > 0, aspect.isFinite, aspect > 0 else { return }
+
+        guard radius.isFinite, radius > 0, aspect.isFinite, aspect > 0 else {
+            return
+        }
         standoff = radius * 20
         nearZ = radius
         farZ = radius * 40
         zoomLimits = (radius * 0.001)...(radius * 100)
         target = center
-        halfHeight = min(max(radius * padding / min(aspect, 1), zoomLimits.lowerBound), zoomLimits.upperBound)
+        halfHeight = min(max(radius * padding / min(aspect, 1),
+                             zoomLimits.lowerBound),
+                         zoomLimits.upperBound)
     }
 
     /// `yaw` spins the scene around world Z, `pitch` tilts it around the camera's X axis (radians).
@@ -55,6 +66,7 @@ final class Camera {
             let a = simd_dot(q.act(SIMD3<Float>(0, 1, 0)), Camera.worldUp)
             let b = simd_dot(q.act(SIMD3<Float>(0, 0, 1)), Camera.worldUp)
             var tilt = pitch
+            
             if (a * a + b * b).squareRoot() > 1e-6 {
                 let centre = atan2(b, a)
                 tilt = min(max(tilt, centre - .pi / 2), centre + .pi / 2)
@@ -77,6 +89,7 @@ final class Camera {
         let new = min(max(newHalfHeight, zoomLimits.lowerBound), zoomLimits.upperBound)
         let oldHalfWidth = halfHeight * aspect
         let newHalfWidth = new * aspect
+
         target += right * (ndc.x * (oldHalfWidth - newHalfWidth))
                 + up * (ndc.y * (halfHeight - new))
         halfHeight = new
@@ -86,17 +99,22 @@ final class Camera {
         let eye = target + back * standoff
         let view = Camera.lookAt(eye: eye, target: target, up: up)
         let halfWidth = halfHeight * aspect
-        let projection = Camera.orthographic(left: -halfWidth, right: halfWidth,
-                                             bottom: -halfHeight, top: halfHeight,
-                                             nearZ: nearZ, farZ: farZ)
+        let projection = Camera.orthographic(left: -halfWidth,
+                                             right: halfWidth,
+                                             bottom: -halfHeight,
+                                             top: halfHeight,
+                                             nearZ: nearZ,
+                                             farZ: farZ)
         return simd_mul(projection, view)
     }
 
     private static func lookAt(eye: SIMD3<Float>, target: SIMD3<Float>, up: SIMD3<Float>) -> simd_float4x4 {
+
         let z = simd_normalize(eye - target)
         let x = simd_normalize(simd_cross(up, z))
         let y = simd_cross(z, x)
         let t = SIMD3<Float>(-simd_dot(x, eye), -simd_dot(y, eye), -simd_dot(z, eye))
+
         return simd_float4x4(
             SIMD4<Float>(x.x, y.x, z.x, 0),
             SIMD4<Float>(x.y, y.y, z.y, 0),
@@ -106,11 +124,17 @@ final class Camera {
     }
 
     /// Metal clip space: depth 0...1.
-    private static func orthographic(left: Float, right: Float, bottom: Float, top: Float,
-                                     nearZ: Float, farZ: Float) -> simd_float4x4 {
+    private static func orthographic(left: Float,
+                                     right: Float,
+                                     bottom: Float,
+                                     top: Float,
+                                     nearZ: Float,
+                                     farZ: Float) -> simd_float4x4 {
+
         let xScale = 2 / (right - left)
         let yScale = 2 / (top - bottom)
         let zScale = 1 / (farZ - nearZ)
+
         return simd_float4x4(
             SIMD4<Float>(xScale, 0, 0, 0),
             SIMD4<Float>(0, yScale, 0, 0),
