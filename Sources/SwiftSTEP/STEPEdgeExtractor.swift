@@ -20,7 +20,10 @@ final class STEPEdgeExtractor {
                                                  "SHELL_BASED_SURFACE_MODEL",
                                                  "GEOMETRIC_CURVE_SET"]
 
-    init(file: STEPFile, importID: UUID, options: STEP.Options, reportsAssembly: Bool = true) {
+    init(file: STEPFile,
+         importID: UUID,
+         options: STEP.Options,
+         reportsAssembly: Bool = true) {
         self.file = file
         self.options = options
         self.reportsAssembly = reportsAssembly
@@ -44,8 +47,10 @@ final class STEPEdgeExtractor {
         if let first = assemblies.first {
             // `read`, `readGeometry` and `readTopology` do not apply placements: each body is imported
             // once, where its own representation puts it. `readAssembly` / `readBodies` do.
-            diagnose(first, "The file places part instances (\(assemblies.count) assembly entities); their transforms are not applied, so bodies are imported untransformed (use STEP.readBodies to place them)",
-                     .warning, code: "assembly-untransformed")
+            diagnose(first,
+                     "The file places part instances (\(assemblies.count) assembly entities); their transforms are not applied, so bodies are imported untransformed (use STEP.readBodies to place them)",
+                     .warning,
+                     code: "assembly-untransformed")
         }
         model.indexedEntityCount = file.index.count
 
@@ -75,13 +80,17 @@ final class STEPEdgeExtractor {
                 }
                 scale = fallback
                 assumed = true
-                diagnose(contextID, "\(error); explicitly assuming \(fallback) mm per source unit",
-                         .warning, code: "assumed-units")
+                diagnose(contextID,
+                         "\(error); explicitly assuming \(fallback) mm per source unit",
+                         .warning,
+                         code: "assumed-units")
             }
             // The accuracy is optional: a context whose uncertainty cannot be read declares none.
             let uncertainty = (try? STEPUnits(file: file).uncertaintyMM(contextID: contextID)) ?? nil
             let tolerances = STEPTolerances(chord: options.chordToleranceMM, declaredUncertainty: uncertainty)
-            let resolver = STEPCurveResolver(file: file, scaleToMM: scale, chordTolerance: options.chordToleranceMM,
+            let resolver = STEPCurveResolver(file: file,
+                                             scaleToMM: scale,
+                                             chordTolerance: options.chordToleranceMM,
                                              tolerances: tolerances,
                                              angleScaleToRadians: { try self.angleScale(context: contextID) })
             for bodyID in bodyIDs {
@@ -91,7 +100,9 @@ final class STEPEdgeExtractor {
                 var uses: [Int: [Int: Int]] = [:]
                 if isWire {
                     do {
-                        for curveID in try wireElements(bodyID) { uses[curveID] = [:] }
+                        for curveID in try wireElements(bodyID) {
+                            uses[curveID] = [:]
+                        }
                     } catch let error as STEP.ParseError {
                         diagnose(bodyID, error.description, .skipped, code: "unsupported-topology")
                     }
@@ -106,49 +117,72 @@ final class STEPEdgeExtractor {
                     do {
                         let built = try isWire
                             ? wireEdge(edgeID, body: identity, resolver: resolver)
-                            : edge(edgeID, body: identity, resolver: resolver, faces: faceUses.keys.sorted(),
+                            : edge(edgeID,
+                                   body: identity,
+                                   resolver: resolver,
+                                   faces: faceUses.keys.sorted(),
                                    isSeam: faceUses.values.contains { $0 >= 2 })
                         model.edges.append(built)
                         for point in built.points {
-                            if bodyBounds == nil { bodyBounds = STEP.Bounds(min: point, max: point) }
-                            else { bodyBounds?.include(point) }
+                            if bodyBounds == nil {
+                                bodyBounds = STEP.Bounds(min: point, max: point)
+                            } else {
+                                bodyBounds?.include(point)
+                            }
                         }
                     } catch let error as STEP.ParseError {
                         diagnose(edgeID, error.description, .skipped, code: Self.code(forEdgeFailure: error.description))
                     }
                 }
                 if let bodyBounds {
-                    if model.bounds == nil { model.bounds = bodyBounds }
-                    else {
+                    if model.bounds == nil {
+                        model.bounds = bodyBounds
+                    } else {
                         model.bounds?.include(bodyBounds.min)
                         model.bounds?.include(bodyBounds.max)
                     }
                 }
-                model.bodies.append(STEP.BodyInfo(id: identity, contextID: contextID, unitScaleToMM: scale,
-                                                     unitsAssumed: assumed, uncertaintyMM: tolerances.declaredUncertainty,
-                                                     bounds: bodyBounds, name: bodyName(bodyID)))
+                model.bodies.append(STEP.BodyInfo(id: identity,
+                                                  contextID: contextID,
+                                                  unitScaleToMM: scale,
+                                                  unitsAssumed: assumed,
+                                                  uncertaintyMM: tolerances.declaredUncertainty,
+                                                  bounds: bodyBounds,
+                                                  name: bodyName(bodyID)))
             }
         }
         if model.bodies.isEmpty {
             diagnose(nil, "No supported solid/shell bodies in shape representations", .warning, code: "no-bodies")
         }
-        if model.edges.isEmpty { diagnose(nil, "No supported edges were extracted", .warning, code: "no-edges") }
+        if model.edges.isEmpty {
+            diagnose(nil, "No supported edges were extracted", .warning, code: "no-edges")
+        }
 
         return model
     }
 
-    private func diagnose(_ id: Int?, _ message: String, _ severity: STEP.Diagnostic.Severity, code: String) {
+    private func diagnose(_ id: Int?,
+                          _ message: String,
+                          _ severity: STEP.Diagnostic.Severity,
+                          code: String) {
         model.diagnostics.append(STEP.Diagnostic(entityID: id, message: message, severity: severity, code: code))
     }
 
     /// The code for an edge that was skipped, from the reason the curve resolver gave.
     private static func code(forEdgeFailure message: String) -> String {
-        if message.contains("Unsupported curve") { return "unsupported-curve" }
-        if message.contains("is not on its") { return "vertex-off-curve" }
+        if message.contains("Unsupported curve") {
+            return "unsupported-curve"
+        }
+        if message.contains("is not on its") {
+            return "vertex-off-curve"
+        }
         return "edge-skipped"
     }
 
-    private struct Visit: Hashable { let id: Int; let face: Int? }
+    private struct Visit: Hashable {
+        let id: Int
+        let face: Int?
+    }
 
     /// For every edge reachable from the body: how many times each face uses it. A face that
     /// uses an edge twice has it as a seam. An edge reached without a face has no entries.
@@ -164,11 +198,17 @@ final class STEPEdgeExtractor {
             // Each ORIENTED_EDGE is walked once per face (below), so every arrival here is one use.
             // Counting must come before the visited check, which would hide the second use of a seam.
             if file.hasType(id, "EDGE_CURVE") {
-                if uses[id] == nil { uses[id] = [:] }
-                if let face { uses[id]![face, default: 0] += 1 }
+                if uses[id] == nil {
+                    uses[id] = [:]
+                }
+                if let face {
+                    uses[id]![face, default: 0] += 1
+                }
                 return
             }
-            guard visited.insert(Visit(id: id, face: face)).inserted else { return }
+            guard visited.insert(Visit(id: id, face: face)).inserted else {
+                return
+            }
             var ancestors = ancestors
             ancestors.insert(id)
             do {
@@ -198,7 +238,9 @@ final class STEPEdgeExtractor {
                     case "ORIENTED_EDGE": children = [try p.reference(at: 3)]
                     default: children = []
                 }
-                for child in children { try walk(child, face: nextFace, ancestors: ancestors) }
+                for child in children {
+                    try walk(child, face: nextFace, ancestors: ancestors)
+                }
             } catch let error as STEP.ParseError {
                 diagnose(id, error.description, .skipped, code: "unsupported-topology")
             }
@@ -216,26 +258,33 @@ final class STEPEdgeExtractor {
     /// One curve of a wireframe body as an edge: no vertices, no faces.
     private func wireEdge(_ id: Int, body: STEP.BodyID, resolver: STEPCurveResolver) throws -> STEP.Edge {
         let resolved = try resolver.resolveWire(curveID: id)
-        if let warning = resolved.warning { diagnose(id, warning, .warning, code: "chord-cap") }
+        if let warning = resolved.warning {
+            diagnose(id, warning, .warning, code: "chord-cap")
+        }
         return STEP.Edge(id: STEP.EdgeID(importID: model.importID, bodyID: body, entityID: id),
-                        kind: resolved.kind,
-                        points: resolved.points,
-                        startVertexID: nil,
-                        endVertexID: nil,
-                        adjacentFaceIDs: [],
-                        chordError: resolved.chordError,
-                        isSeam: false,
-                        curve: resolved.curve)
+                         kind: resolved.kind,
+                         points: resolved.points,
+                         startVertexID: nil,
+                         endVertexID: nil,
+                         adjacentFaceIDs: [],
+                         chordError: resolved.chordError,
+                         isSeam: false,
+                         curve: resolved.curve)
     }
 
     /// The name string of a body entity (its first parameter), or `nil` when it is `$` or empty.
     private func bodyName(_ bodyID: Int) -> String? {
         guard let part = try? file.components(bodyID).first(where: { Self.bodyTypes.contains($0.type) }),
-              case .string(let name)? = part.parameters.first, !name.isEmpty else { return nil }
+              case .string(let name)? = part.parameters.first, !name.isEmpty else {
+            return nil
+        }
         return name
     }
 
-    private func edge(_ id: Int, body: STEP.BodyID, resolver: STEPCurveResolver, faces: [Int],
+    private func edge(_ id: Int,
+                      body: STEP.BodyID,
+                      resolver: STEPCurveResolver,
+                      faces: [Int],
                       isSeam: Bool) throws -> STEP.Edge {
         let p = try file.parameters(id, type: "EDGE_CURVE")
         let start = try p.reference(at: 1)
@@ -244,25 +293,31 @@ final class STEPEdgeExtractor {
             throw STEP.ParseError("Invalid EDGE_CURVE same_sense")
         }
         // Vertex order is canonical EDGE_CURVE order, independent of ORIENTED_EDGE uses.
-        let resolved = try resolver.resolve(curveID: p.reference(at: 3), startVertexID: start, endVertexID: end,
+        let resolved = try resolver.resolve(curveID: p.reference(at: 3),
+                                            startVertexID: start,
+                                            endVertexID: end,
                                             sameSense: sense == "T")
-        if let warning = resolved.warning { diagnose(id, warning, .warning, code: "chord-cap") }
+        if let warning = resolved.warning {
+            diagnose(id, warning, .warning, code: "chord-cap")
+        }
         return STEP.Edge(id: STEP.EdgeID(importID: model.importID, bodyID: body, entityID: id),
-                        kind: resolved.kind,
-                        points: resolved.points,
-                        startVertexID: start,
-                        endVertexID: end,
-                        adjacentFaceIDs: faces,
-                        chordError: resolved.chordError,
-                        isSeam: isSeam,
-                        curve: resolved.curve)
+                         kind: resolved.kind,
+                         points: resolved.points,
+                         startVertexID: start,
+                         endVertexID: end,
+                         adjacentFaceIDs: faces,
+                         chordError: resolved.chordError,
+                         isSeam: isSeam,
+                         curve: resolved.curve)
     }
 
     private var angleScales: [Int: Result<Double, STEP.ParseError>] = [:]
 
     /// Radians per context angle unit, resolved once per context and only if some edge needs it.
     private func angleScale(context: Int) throws -> Double {
-        if let cached = angleScales[context] { return try cached.get() }
+        if let cached = angleScales[context] {
+            return try cached.get()
+        }
         do {
             let scale = try STEPUnits(file: file).angleScaleToRadians(contextID: context)
             angleScales[context] = .success(scale)

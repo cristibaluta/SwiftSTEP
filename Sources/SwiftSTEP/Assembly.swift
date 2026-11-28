@@ -210,7 +210,8 @@ extension STEP.Assembly {
             guard let placement = STEPPlacement(instance.matrix) else {
                 diagnostics.append(STEP.Diagnostic(entityID: instance.prototype.entityID,
                                                    message: "A placement of body #\(instance.prototype.entityID) is not a rotation with a uniform scale; the body is left out",
-                                                   severity: .skipped, code: "assembly-placement-skipped"))
+                                                   severity: .skipped,
+                                                   code: "assembly-placement-skipped"))
                 continue
             }
             let id = STEP.BodyID(representationID: instance.prototype.representationID,
@@ -240,14 +241,18 @@ extension STEP.Assembly {
                     bounds?.include(own.max)
                 }
             }
-            placed.append(Placed(id: id, prototype: instance.prototype,
+            placed.append(Placed(id: id,
+                                 prototype: instance.prototype,
                                  info: STEP.BodyInfo(id: id,
                                                      contextID: info.contextID,
                                                      unitScaleToMM: info.unitScaleToMM,
                                                      unitsAssumed: info.unitsAssumed,
                                                      uncertaintyMM: info.uncertaintyMM.map { $0 * placement.scale },
-                                                     bounds: own, name: info.name),
-                                 placement: placement, path: instance.path, edges: moved))
+                                                     bounds: own,
+                                                     name: info.name),
+                                 placement: placement,
+                                 path: instance.path,
+                                 edges: moved))
         }
 
         let origin = bounds?.workpieceOrigin ?? .zero
@@ -273,13 +278,18 @@ extension STEP.Assembly {
                     overBudget += 1
                 }
             }
-            bodies.append(STEP.Body(id: item.id, info: item.info, transform: item.placement.matrix,
-                                    path: item.path, edges: item.edges, mesh: mesh))
+            bodies.append(STEP.Body(id: item.id,
+                                    info: item.info,
+                                    transform: item.placement.matrix,
+                                    path: item.path,
+                                    edges: item.edges,
+                                    mesh: mesh))
         }
         if overBudget > 0 {
             diagnostics.append(STEP.Diagnostic(entityID: nil,
                                                message: "\(overBudget) body instance\(overBudget == 1 ? "" : "s") would take the assembly over \(options.maximumTriangleCount) triangles and have no mesh (their edges are still drawn)",
-                                               severity: .skipped, code: "instance-triangle-limit"))
+                                               severity: .skipped,
+                                               code: "instance-triangle-limit"))
         }
         assembly.bodies = bodies
         assembly.diagnostics = diagnostics
@@ -300,8 +310,11 @@ extension STEP.Edge {
             case .circle(let frame, let radius, let startAngle, let sweep):
                 movedCurve = .circle(frame: placement.frame(frame), radius: radius * scale, startAngle: startAngle, sweep: sweep)
             case .ellipse(let frame, let semiAxisX, let semiAxisY, let startAngle, let sweep):
-                movedCurve = .ellipse(frame: placement.frame(frame), semiAxisX: semiAxisX * scale,
-                                      semiAxisY: semiAxisY * scale, startAngle: startAngle, sweep: sweep)
+                movedCurve = .ellipse(frame: placement.frame(frame),
+                                      semiAxisX: semiAxisX * scale,
+                                      semiAxisY: semiAxisY * scale,
+                                      startAngle: startAngle,
+                                      sweep: sweep)
             case .other:
                 movedCurve = .other
         }
@@ -320,8 +333,10 @@ extension STEP.Edge {
 extension STEP.BodyMesh {
     /// The mesh after `placement`, as the mesh of body `body`. Positions are relative to
     /// `oldOrigin` going in and to `newOrigin` coming out; normals only rotate.
-    func placed(by placement: STEPPlacement, as body: STEP.BodyID,
-                from oldOrigin: SIMD3<Double>, to newOrigin: SIMD3<Double>) -> STEP.BodyMesh {
+    func placed(by placement: STEPPlacement,
+                as body: STEP.BodyID,
+                from oldOrigin: SIMD3<Double>,
+                to newOrigin: SIMD3<Double>) -> STEP.BodyMesh {
         var result = STEP.BodyMesh(id: body)
         result.positions = positions.map { position in
             SIMD3<Float>(placement.point(SIMD3<Double>(position) + oldOrigin) - newOrigin)
@@ -329,8 +344,10 @@ extension STEP.BodyMesh {
         result.normals = normals.map { SIMD3<Float>(placement.direction(SIMD3<Double>($0))) }
         result.indices = indices
         result.faces = faces.map {
-            STEP.FaceMesh(faceID: $0.faceID, surface: $0.surface.transformed(by: placement),
-                          sameSense: $0.sameSense, triangles: $0.triangles)
+            STEP.FaceMesh(faceID: $0.faceID,
+                          surface: $0.surface.transformed(by: placement),
+                          sameSense: $0.sameSense,
+                          triangles: $0.triangles)
         }
         result.failedFaceIDs = failedFaceIDs
         return result

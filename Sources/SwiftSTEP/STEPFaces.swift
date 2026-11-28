@@ -24,7 +24,9 @@ final class STEPFaceReader {
 
     /// The STEP type name of a surface entity, for messages ("CYLINDRICAL_SURFACE", "SURFACE_OF_REVOLUTION").
     func surfaceTypeName(_ id: Int) -> String? {
-        guard let components = try? file.components(id) else { return nil }
+        guard let components = try? file.components(id) else {
+            return nil
+        }
         return components.map { $0.type }.first(where: { !Self.surfaceMixins.contains($0) }) ?? components.first?.type
     }
 
@@ -35,7 +37,9 @@ final class STEPFaceReader {
 
         func addShell(_ id: Int, flipped: Bool, depth: Int) throws {
             try Task.checkCancellation()
-            guard depth < 8 else { throw STEP.ParseError("Shell nesting is too deep at #\(id)") }
+            guard depth < 8 else {
+                throw STEP.ParseError("Shell nesting is too deep at #\(id)")
+            }
             let components = try file.components(id)
             if let oriented = components.first(where: { $0.type == "ORIENTED_CLOSED_SHELL" }) {
                 guard let orientation = try oriented.parameters.argument(3).enumeration,
@@ -43,7 +47,8 @@ final class STEPFaceReader {
                     throw STEP.ParseError("Invalid ORIENTED_CLOSED_SHELL orientation at #\(id)")
                 }
                 try addShell(try oriented.parameters.reference(at: 2),
-                             flipped: flipped != (orientation == "F"), depth: depth + 1)
+                             flipped: flipped != (orientation == "F"),
+                             depth: depth + 1)
                 return
             }
             guard let shell = components.first(where: { $0.type == "CLOSED_SHELL" || $0.type == "OPEN_SHELL" }) else {
@@ -53,7 +58,9 @@ final class STEPFaceReader {
                 guard file.hasType(face, "ADVANCED_FACE") || file.hasType(face, "FACE_SURFACE") else {
                     throw STEP.ParseError("Unsupported face type at #\(face)")
                 }
-                if faces[face] == nil { faces[face] = flipped }
+                if faces[face] == nil {
+                    faces[face] = flipped
+                }
             }
         }
 
@@ -67,9 +74,13 @@ final class STEPFaceReader {
                 try addShell(try p.reference(at: 1), flipped: false, depth: 0)
             case "BREP_WITH_VOIDS":
                 try addShell(try p.reference(at: 1), flipped: false, depth: 0)
-                for void in try p.references(at: 2) { try addShell(void, flipped: false, depth: 0) }
+                for void in try p.references(at: 2) {
+                    try addShell(void, flipped: false, depth: 0)
+                }
             default:
-                for shell in try p.references(at: 1) { try addShell(shell, flipped: false, depth: 0) }
+                for shell in try p.references(at: 1) {
+                    try addShell(shell, flipped: false, depth: 0)
+                }
         }
         return faces.keys.sorted().map { (id: $0, flipped: faces[$0] ?? false) }
     }
@@ -117,7 +128,9 @@ final class STEPFaceReader {
         }
         let p = part.parameters
         // Only the frame helper is used: the resolver scales the placement's origin.
-        let resolver = STEPCurveResolver(file: file, scaleToMM: scale, chordTolerance: chordTolerance,
+        let resolver = STEPCurveResolver(file: file,
+                                         scaleToMM: scale,
+                                         chordTolerance: chordTolerance,
                                          angleScaleToRadians: { 1 })
         let frame = try resolver.frame(try p.reference(at: 1))
 
@@ -150,7 +163,9 @@ final class STEPFaceReader {
             default:
                 let major = try length(2)
                 let minor = try length(3)
-                guard major > minor else { throw STEP.ParseError("Self-intersecting torus at #\(id) is not supported") }
+                guard major > minor else {
+                    throw STEP.ParseError("Self-intersecting torus at #\(id) is not supported")
+                }
                 return .torus(frame, major: major, minor: minor)
         }
     }
@@ -161,7 +176,9 @@ final class STEPFaceReader {
     /// two rows: u follows the curve and v runs along the extrusion, in millimetres either side of the
     /// curve. The library finds parameters by projection, so only the geometry has to match.
     /// Gear flanks and other extruded free-form profiles are written this way.
-    private func parseSurfaceOfLinearExtrusion(_ id: Int, parameters p: [STEPValue], scale: Double) throws -> STEP.Surface {
+    private func parseSurfaceOfLinearExtrusion(_ id: Int,
+                                               parameters p: [STEPValue],
+                                               scale: Double) throws -> STEP.Surface {
         guard let curveID = try p.argument(1).reference, let vectorID = try p.argument(2).reference else {
             throw STEP.ParseError("Invalid SURFACE_OF_LINEAR_EXTRUSION at #\(id)")
         }
@@ -169,7 +186,9 @@ final class STEPFaceReader {
             let kind = surfaceTypeName(curveID) ?? "curve"
             throw STEP.ParseError("Unsupported SURFACE_OF_LINEAR_EXTRUSION at #\(id): only B-spline profiles are supported, found \(kind)")
         }
-        let resolver = STEPCurveResolver(file: file, scaleToMM: scale, chordTolerance: chordTolerance,
+        let resolver = STEPCurveResolver(file: file,
+                                         scaleToMM: scale,
+                                         chordTolerance: chordTolerance,
                                          angleScaleToRadians: { 1 })
         let profile = try resolver.splineGeometry(curveID)
 
@@ -178,12 +197,18 @@ final class STEPFaceReader {
             throw STEP.ParseError("Invalid extrusion vector at #\(vectorID)")
         }
         let direction = try file.parameters(directionID, type: "DIRECTION")
-        guard let ratios = try direction.argument(1).list else { throw STEP.ParseError("Invalid extrusion direction at #\(directionID)") }
+        guard let ratios = try direction.argument(1).list else {
+            throw STEP.ParseError("Invalid extrusion direction at #\(directionID)")
+        }
         let values = ratios.compactMap { $0.number }
-        guard values.count == 3 else { throw STEP.ParseError("Invalid extrusion direction at #\(directionID)") }
+        guard values.count == 3 else {
+            throw STEP.ParseError("Invalid extrusion direction at #\(directionID)")
+        }
         let unit = SIMD3(values[0], values[1], values[2])
         let length = simd_length(unit)
-        guard length.isFinite, length > 0 else { throw STEP.ParseError("Zero-length extrusion direction at #\(directionID)") }
+        guard length.isFinite, length > 0 else {
+            throw STEP.ParseError("Zero-length extrusion direction at #\(directionID)")
+        }
         // The surface is unbounded along its direction (the vector's magnitude is only a unit of
         // v); the face's own edges trim it. So the patch is made far longer than any part of the
         // model it can hold: 100 profile extents either way, and never under a metre.
@@ -195,17 +220,26 @@ final class STEPFaceReader {
         var knotValues: [Double] = []
         var multiplicities: [Int] = []
         for knot in profile.knots {
-            if let last = knotValues.last, last == knot { multiplicities[multiplicities.count - 1] += 1 } else {
+            if let last = knotValues.last, last == knot {
+                multiplicities[multiplicities.count - 1] += 1
+            } else {
                 knotValues.append(knot)
                 multiplicities.append(1)
             }
         }
         let net = profile.controlPoints.map { [$0 - offset, $0 + offset] }
         var weights: [[Double]]?
-        if let profileWeights = profile.weights { weights = profileWeights.map { [$0, $0] } }
-        let spline = try STEP.BSplineSurface(uDegree: profile.degree, vDegree: 1, controlPoints: net, weights: weights,
-                                            uMultiplicities: multiplicities, uKnotValues: knotValues,
-                                            vMultiplicities: [2, 2], vKnotValues: [-reach, reach])
+        if let profileWeights = profile.weights {
+            weights = profileWeights.map { [$0, $0] }
+        }
+        let spline = try STEP.BSplineSurface(uDegree: profile.degree,
+                                             vDegree: 1,
+                                             controlPoints: net,
+                                             weights: weights,
+                                             uMultiplicities: multiplicities,
+                                             uKnotValues: knotValues,
+                                             vMultiplicities: [2, 2],
+                                             vKnotValues: [-reach, reach])
         if let limitation = spline.limitation {
             throw STEP.ParseError("SURFACE_OF_LINEAR_EXTRUSION #\(id) \(limitation); not supported yet")
         }
@@ -227,7 +261,9 @@ final class STEPFaceReader {
             let kind = surfaceTypeName(curveID) ?? "curve"
             throw STEP.ParseError("Unsupported SURFACE_OF_REVOLUTION at #\(id): only B-spline profiles are supported, found \(kind)")
         }
-        let resolver = STEPCurveResolver(file: file, scaleToMM: scale, chordTolerance: chordTolerance,
+        let resolver = STEPCurveResolver(file: file,
+                                         scaleToMM: scale,
+                                         chordTolerance: chordTolerance,
                                          angleScaleToRadians: { 1 })
         let profile = try resolver.splineGeometry(curveID)
 
@@ -236,13 +272,19 @@ final class STEPFaceReader {
         var axis = SIMD3<Double>(0, 0, 1)
         if let directionID = try axisParameters.argument(2).reference {
             let direction = try file.parameters(directionID, type: "DIRECTION")
-            guard let ratios = try direction.argument(1).list else { throw STEP.ParseError("Invalid axis direction at #\(axisID)") }
+            guard let ratios = try direction.argument(1).list else {
+                throw STEP.ParseError("Invalid axis direction at #\(axisID)")
+            }
             let values = ratios.compactMap { $0.number }
-            guard values.count == 3 else { throw STEP.ParseError("Invalid axis direction at #\(axisID)") }
+            guard values.count == 3 else {
+                throw STEP.ParseError("Invalid axis direction at #\(axisID)")
+            }
             axis = SIMD3(values[0], values[1], values[2])
         }
         let axisLength = simd_length(axis)
-        guard axisLength.isFinite, axisLength > 0 else { throw STEP.ParseError("Zero-length revolution axis at #\(axisID)") }
+        guard axisLength.isFinite, axisLength > 0 else {
+            throw STEP.ParseError("Zero-length revolution axis at #\(axisID)")
+        }
         axis /= axisLength
 
         // The radial direction where the angle is zero, from the first point off the axis.
@@ -250,9 +292,14 @@ final class STEPFaceReader {
         var zero: SIMD3<Double>?
         for point in profile.controlPoints {
             let radial = (point - origin) - axis * simd_dot(point - origin, axis)
-            if simd_length(radial) > 1e-9 * extent { zero = radial / simd_length(radial); break }
+            if simd_length(radial) > 1e-9 * extent {
+                zero = radial / simd_length(radial)
+                break
+            }
         }
-        guard let e1 = zero else { throw STEP.ParseError("SURFACE_OF_REVOLUTION #\(id) lies on its axis") }
+        guard let e1 = zero else {
+            throw STEP.ParseError("SURFACE_OF_REVOLUTION #\(id) lies on its axis")
+        }
         let e2 = simd_cross(axis, e1)
 
         let quarter = 0.5.squareRoot()
@@ -284,15 +331,21 @@ final class STEPFaceReader {
         var knotValues: [Double] = []
         var multiplicities: [Int] = []
         for knot in profile.knots {
-            if let last = knotValues.last, last == knot { multiplicities[multiplicities.count - 1] += 1 } else {
+            if let last = knotValues.last, last == knot {
+                multiplicities[multiplicities.count - 1] += 1
+            } else {
                 knotValues.append(knot)
                 multiplicities.append(1)
             }
         }
-        let spline = try STEP.BSplineSurface(uDegree: 2, vDegree: profile.degree, controlPoints: net, weights: weights,
-                                            uMultiplicities: [3, 2, 2, 2, 3],
-                                            uKnotValues: [0, 0.5 * .pi, .pi, 1.5 * .pi, 2 * .pi],
-                                            vMultiplicities: multiplicities, vKnotValues: knotValues)
+        let spline = try STEP.BSplineSurface(uDegree: 2,
+                                             vDegree: profile.degree,
+                                             controlPoints: net,
+                                             weights: weights,
+                                             uMultiplicities: [3, 2, 2, 2, 3],
+                                             uKnotValues: [0, 0.5 * .pi, .pi, 1.5 * .pi, 2 * .pi],
+                                             vMultiplicities: multiplicities,
+                                             vKnotValues: knotValues)
         if let limitation = spline.limitation {
             throw STEP.ParseError("SURFACE_OF_REVOLUTION #\(id) \(limitation); not supported yet")
         }
@@ -344,13 +397,20 @@ final class STEPFaceReader {
         }
         let controlPoints: [[SIMD3<Double>]] = try netIDs.map { row in
             try row.map { value in
-                guard let pointID = value.reference else { throw STEP.ParseError("Expected a control point reference in B-spline surface #\(id)") }
+                guard let pointID = value.reference else {
+                    throw STEP.ParseError("Expected a control point reference in B-spline surface #\(id)")
+                }
                 return try cartesianPoint(pointID, scale: scale)
             }
         }
-        let spline = try STEP.BSplineSurface(uDegree: uDegree, vDegree: vDegree, controlPoints: controlPoints,
-                                            weights: weights, uMultiplicities: uMultiplicities, uKnotValues: uKnots,
-                                            vMultiplicities: vMultiplicities, vKnotValues: vKnots)
+        let spline = try STEP.BSplineSurface(uDegree: uDegree,
+                                             vDegree: vDegree,
+                                             controlPoints: controlPoints,
+                                             weights: weights,
+                                             uMultiplicities: uMultiplicities,
+                                             uKnotValues: uKnots,
+                                             vMultiplicities: vMultiplicities,
+                                             vKnotValues: vKnots)
         if let limitation = spline.limitation {
             throw STEP.ParseError("B-spline surface #\(id) \(limitation); not supported yet")
         }
@@ -374,28 +434,40 @@ final class STEPFaceReader {
     }
 
     private static func integer(_ value: STEPValue) throws -> Int {
-        guard case .integer(let result) = value else { throw STEP.ParseError("Expected an integer in B-spline surface data") }
+        guard case .integer(let result) = value else {
+            throw STEP.ParseError("Expected an integer in B-spline surface data")
+        }
         return result
     }
 
     private static func integers(_ value: STEPValue) throws -> [Int] {
-        guard let items = value.list else { throw STEP.ParseError("Expected a list of integers in B-spline surface data") }
+        guard let items = value.list else {
+            throw STEP.ParseError("Expected a list of integers in B-spline surface data")
+        }
         return try items.map { try integer($0) }
     }
 
     private static func numbers(_ value: STEPValue) throws -> [Double] {
-        guard let items = value.list else { throw STEP.ParseError("Expected a list of numbers in B-spline surface data") }
+        guard let items = value.list else {
+            throw STEP.ParseError("Expected a list of numbers in B-spline surface data")
+        }
         return try items.map { item in
-            guard let number = item.number, number.isFinite else { throw STEP.ParseError("Nonfinite B-spline surface number") }
+            guard let number = item.number, number.isFinite else {
+                throw STEP.ParseError("Nonfinite B-spline surface number")
+            }
             return number
         }
     }
 
     /// A list of lists, as the control point net and the weights are written.
     private static func grid(_ value: STEPValue) throws -> [[STEPValue]] {
-        guard let rows = value.list else { throw STEP.ParseError("Expected a grid in B-spline surface data") }
+        guard let rows = value.list else {
+            throw STEP.ParseError("Expected a grid in B-spline surface data")
+        }
         return try rows.map { row in
-            guard let items = row.list else { throw STEP.ParseError("Expected a grid in B-spline surface data") }
+            guard let items = row.list else {
+                throw STEP.ParseError("Expected a grid in B-spline surface data")
+            }
             return items
         }
     }
@@ -446,8 +518,14 @@ extension STEP {
         /// exporters write every bound as a plain FACE_BOUND, and nothing is guessed from geometry.
         public let outerLoopIndex: Int?
 
-        public init(id: Int, bodyID: BodyID, sameSense: Bool, isShellReversed: Bool = false, surface: Surface?,
-                    surfaceTypeName: String?, loops: [[OrientedEdgeRef]] = [], outerLoopIndex: Int? = nil) {
+        public init(id: Int,
+                    bodyID: BodyID,
+                    sameSense: Bool,
+                    isShellReversed: Bool = false,
+                    surface: Surface?,
+                    surfaceTypeName: String?,
+                    loops: [[OrientedEdgeRef]] = [],
+                    outerLoopIndex: Int? = nil) {
             self.id = id
             self.bodyID = bodyID
             self.sameSense = sameSense
@@ -459,7 +537,9 @@ extension STEP {
         }
 
         /// The outer loop, when the file marks one.
-        public var outerLoop: [OrientedEdgeRef]? { outerLoopIndex.map { loops[$0] } }
+        public var outerLoop: [OrientedEdgeRef]? {
+            outerLoopIndex.map { loops[$0] }
+        }
     }
 
     /// The wireframe plus the faces of every body, without any triangles.
@@ -502,18 +582,25 @@ final class STEPTopologyExtractor {
         return topology
     }
 
-    private func diagnose(_ id: Int?, _ message: String, _ severity: STEP.Diagnostic.Severity, code: String) {
+    private func diagnose(_ id: Int?,
+                          _ message: String,
+                          _ severity: STEP.Diagnostic.Severity,
+                          code: String) {
         topology.diagnostics.append(STEP.Diagnostic(entityID: id, message: message, severity: severity, code: code))
     }
 
     private func read(body: STEP.BodyInfo) throws {
-        if reader.isWireframe(body.id.entityID) { return }
+        if reader.isWireframe(body.id.entityID) {
+            return
+        }
         let faceList: [(id: Int, flipped: Bool)]
         do {
             faceList = try reader.collectFaces(bodyID: body.id.entityID)
         } catch let error as STEP.ParseError {
-            diagnose(body.id.entityID, "No faces listed for body #\(body.id.entityID): \(error.description)",
-                     .skipped, code: "body-unfaced")
+            diagnose(body.id.entityID,
+                     "No faces listed for body #\(body.id.entityID): \(error.description)",
+                     .skipped,
+                     code: "body-unfaced")
             return
         }
         var surfaceCache: [Int: Result<STEP.Surface, STEP.ParseError>] = [:]
@@ -533,8 +620,9 @@ final class STEPTopologyExtractor {
                 outcome = cached
             } else {
                 do {
-                    outcome = .success(try reader.parseSurface(parsed.surfaceID, scale: body.unitScaleToMM,
-                                                                contextID: body.contextID))
+                    outcome = .success(try reader.parseSurface(parsed.surfaceID,
+                                                               scale: body.unitScaleToMM,
+                                                               contextID: body.contextID))
                 } catch let error as STEP.ParseError {
                     outcome = .failure(error)
                 }
@@ -546,7 +634,9 @@ final class STEPTopologyExtractor {
                     surface = value
                 case .failure(let error):
                     surface = nil
-                    diagnose(entry.id, "Face #\(entry.id): no surface data: \(error.description)", .warning,
+                    diagnose(entry.id,
+                             "Face #\(entry.id): no surface data: \(error.description)",
+                             .warning,
                              code: "unsupported-surface")
             }
 
@@ -557,20 +647,27 @@ final class STEPTopologyExtractor {
             } catch let error as STEP.ParseError {
                 loops = []
                 outerIndex = nil
-                diagnose(entry.id, "Face #\(entry.id): boundary loops not listed: \(error.description)", .warning,
+                diagnose(entry.id,
+                         "Face #\(entry.id): boundary loops not listed: \(error.description)",
+                         .warning,
                          code: "face-loops-unreadable")
             }
 
-            topology.faces.append(STEP.Face(id: entry.id, bodyID: body.id, sameSense: parsed.sameSense,
-                                            isShellReversed: entry.flipped, surface: surface,
+            topology.faces.append(STEP.Face(id: entry.id,
+                                            bodyID: body.id,
+                                            sameSense: parsed.sameSense,
+                                            isShellReversed: entry.flipped,
+                                            surface: surface,
                                             surfaceTypeName: reader.surfaceTypeName(parsed.surfaceID),
-                                            loops: loops, outerLoopIndex: outerIndex))
+                                            loops: loops,
+                                            outerLoopIndex: outerIndex))
         }
     }
 
     /// Every bound of a face as a loop of oriented edge references. All or nothing: a face with
     /// one unreadable bound would otherwise look like a face with fewer holes.
-    private func readLoops(_ boundIDs: [Int], body: STEP.BodyID) throws -> (loops: [[STEP.OrientedEdgeRef]], outer: Int?) {
+    private func readLoops(_ boundIDs: [Int],
+                           body: STEP.BodyID) throws -> (loops: [[STEP.OrientedEdgeRef]], outer: Int?) {
         var loops: [[STEP.OrientedEdgeRef]] = []
         var outer: Int?
         for boundID in boundIDs {
@@ -604,7 +701,9 @@ final class STEPTopologyExtractor {
                 // A bound with orientation .F runs against its loop.
                 uses = uses.reversed().map { STEP.OrientedEdgeRef(edge: $0.edge, isForward: !$0.isForward) }
             }
-            if bound.type == "FACE_OUTER_BOUND", outer == nil { outer = loops.count }
+            if bound.type == "FACE_OUTER_BOUND", outer == nil {
+                outer = loops.count
+            }
             loops.append(uses)
         }
         return (loops, outer)

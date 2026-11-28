@@ -21,7 +21,11 @@ extension STL {
 
         func put(_ value: UInt32) { withUnsafeBytes(of: value.littleEndian) { bytes.append(contentsOf: $0) } }
         func put(_ value: Float) { put(value.bitPattern) }
-        func put(_ vector: SIMD3<Float>) { put(vector.x); put(vector.y); put(vector.z) }
+        func put(_ vector: SIMD3<Float>) {
+            put(vector.x)
+            put(vector.y)
+            put(vector.z)
+        }
 
         var header = Array("SwiftSTEP binary STL".utf8)
         header += [UInt8](repeating: 0, count: 80 - header.count)   // must not start with "solid"
@@ -36,8 +40,11 @@ extension STL {
                 let cross = simd_cross(b - a, c - a)
                 let length = simd_length(cross)
                 put(length > 0 ? SIMD3<Float>(cross / length) : SIMD3<Float>(0, 0, 0))
-                put(SIMD3<Float>(a)); put(SIMD3<Float>(b)); put(SIMD3<Float>(c))
-                bytes.append(0); bytes.append(0)                      // attribute byte count
+                put(SIMD3<Float>(a))
+                put(SIMD3<Float>(b))
+                put(SIMD3<Float>(c))
+                bytes.append(0)
+                bytes.append(0)  // attribute byte count
             }
         }
         return Data(bytes)

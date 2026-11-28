@@ -22,15 +22,21 @@ enum STEPBasis {
     /// `N'[i] = degree * (N[i-1] / (knots[k+i] - knots[k-degree+i]) - N[i] / (knots[k+i+1] - knots[k-degree+i+1]))`,
     /// where a term with a zero knot difference (a repeated knot) is left out.
     @inline(__always)
-    static func evaluate(degree p: Int, knots: UnsafeBufferPointer<Double>, span k: Int, at t: Double,
-                         values: UnsafeMutablePointer<Double>, derivatives: UnsafeMutablePointer<Double>?,
+    static func evaluate(degree p: Int,
+                         knots: UnsafeBufferPointer<Double>,
+                         span k: Int,
+                         at t: Double,
+                         values: UnsafeMutablePointer<Double>,
+                         derivatives: UnsafeMutablePointer<Double>?,
                          work: UnsafeMutablePointer<Double>) {
         let left = work
         let right = work + (p + 1)
         let lower = work + 2 * (p + 1)
         values[0] = 1
         let wantsDerivatives = derivatives != nil
-        if wantsDerivatives && p == 1 { lower[0] = 1 }
+        if wantsDerivatives && p == 1 {
+            lower[0] = 1
+        }
         for j in 1...p {
             left[j] = t - knots[k + 1 - j]
             right[j] = knots[k + j] - t
@@ -42,19 +48,27 @@ enum STEPBasis {
             }
             values[j] = saved
             if wantsDerivatives && j == p - 1 {
-                for s in 0..<p { lower[s] = values[s] }
+                for s in 0..<p {
+                    lower[s] = values[s]
+                }
             }
         }
-        guard let derivatives else { return }
+        guard let derivatives else {
+            return
+        }
         for r in 0...p {
             var sum = 0.0
             if r >= 1 {
                 let difference = knots[k + r] - knots[k - p + r]
-                if difference > 0 { sum += lower[r - 1] / difference }
+                if difference > 0 {
+                    sum += lower[r - 1] / difference
+                }
             }
             if r <= p - 1 {
                 let difference = knots[k + r + 1] - knots[k - p + r + 1]
-                if difference > 0 { sum -= lower[r] / difference }
+                if difference > 0 {
+                    sum -= lower[r] / difference
+                }
             }
             derivatives[r] = Double(p) * sum
         }

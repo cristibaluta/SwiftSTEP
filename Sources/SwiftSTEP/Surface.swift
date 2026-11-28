@@ -9,7 +9,10 @@ extension STEP {
         public let y: SIMD3<Double>
         public let z: SIMD3<Double>
 
-        public init(origin: SIMD3<Double>, x: SIMD3<Double>, y: SIMD3<Double>, z: SIMD3<Double>) {
+        public init(origin: SIMD3<Double>,
+                    x: SIMD3<Double>,
+                    y: SIMD3<Double>,
+                    z: SIMD3<Double>) {
             self.origin = origin
             self.x = x
             self.y = y
@@ -169,7 +172,8 @@ extension STEP {
         }
 
         /// A point in a frame's coordinates, with its distance from the axis and its longitude.
-        private static func local(_ frame: Frame, _ point: SIMD3<Double>) -> (x: Double, y: Double, z: Double, radial: Double, u: Double) {
+        private static func local(_ frame: Frame,
+                                  _ point: SIMD3<Double>) -> (x: Double, y: Double, z: Double, radial: Double, u: Double) {
             let offset = point - frame.origin
             let x = simd_dot(offset, frame.x)
             let y = simd_dot(offset, frame.y)

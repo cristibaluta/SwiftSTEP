@@ -36,7 +36,11 @@ enum STLFeatureEdges {
         var second: Int32 = -1
         var count: Int32 = 0
         mutating func add(_ triangle: Int32) {
-            if count == 0 { first = triangle } else if count == 1 { second = triangle }
+            if count == 0 {
+                first = triangle
+            } else if count == 1 {
+                second = triangle
+            }
             count += 1
         }
     }
@@ -46,8 +50,11 @@ enum STLFeatureEdges {
     /// `points` holds three vertices per triangle (already scaled, zero-area triangles removed).
     /// Vertices are welded on a grid of about 1e-5 of the bounding-box diagonal, so a vertex that
     /// sits right on a grid boundary can occasionally fail to weld; that shows up as boundary edges.
-    static func analyze(_ points: [SIMD3<Double>], angleDegrees: Double, diagonal: Double,
-                        wantEdges: Bool, wantSmooth: Bool) throws -> STLAnalysis {
+    static func analyze(_ points: [SIMD3<Double>],
+                        angleDegrees: Double,
+                        diagonal: Double,
+                        wantEdges: Bool,
+                        wantSmooth: Bool) throws -> STLAnalysis {
         var result = STLAnalysis()
         let triangleCount = points.count / 3
         let tolerance = diagonal > 0 ? 1e-5 * diagonal : 1
@@ -57,8 +64,11 @@ enum STLFeatureEdges {
         var representatives: [SIMD3<Double>] = []
         var lookup: [SIMD3<Int64>: Int32] = [:]
         for (i, p) in points.enumerated() {
-            if i % checkInterval == 0 { try Task.checkCancellation() }
-            let key = SIMD3<Int64>(Int64((p.x / tolerance).rounded()), Int64((p.y / tolerance).rounded()),
+            if i % checkInterval == 0 {
+                try Task.checkCancellation()
+            }
+            let key = SIMD3<Int64>(Int64((p.x / tolerance).rounded()),
+                                   Int64((p.y / tolerance).rounded()),
                                    Int64((p.z / tolerance).rounded()))
             if let id = lookup[key] {
                 ids[i] = id
@@ -83,10 +93,14 @@ enum STLFeatureEdges {
         var edgeMap: [UInt64: EdgeRecord] = [:]
         edgeMap.reserveCapacity(triangleCount * 3 / 2)
         for t in 0..<triangleCount {
-            if t % checkInterval == 0 { try Task.checkCancellation() }
+            if t % checkInterval == 0 {
+                try Task.checkCancellation()
+            }
             for k in 0..<3 {
                 let u = ids[3 * t + k], v = ids[3 * t + (k + 1) % 3]
-                if u == v { continue }
+                if u == v {
+                    continue
+                }
                 edgeMap[key(u, v), default: EdgeRecord()].add(Int32(t))
             }
         }
@@ -102,8 +116,11 @@ enum STLFeatureEdges {
                 features.append((u, v))
             case 2:
                 let n1 = simd_normalize(crosses[Int(record.first)]), n2 = simd_normalize(crosses[Int(record.second)])
-                if simd_dot(n1, n2) < cosThreshold { features.append((u, v)) }
-                else { smooth.append((u, v, record.first, record.second)) }
+                if simd_dot(n1, n2) < cosThreshold {
+                    features.append((u, v))
+                } else {
+                    smooth.append((u, v, record.first, record.second))
+                }
             default:
                 features.append((u, v))
                 result.nonManifoldEdgeCount += 1
@@ -130,7 +147,9 @@ enum STLFeatureEdges {
                     vertex = a == vertex ? b : a
                     line.append(representatives[Int(vertex)])
                     let incident = adjacency[Int(vertex)]
-                    guard incident.count == 2, let next = incident.first(where: { !used[$0] }) else { break }
+                    guard incident.count == 2, let next = incident.first(where: { !used[$0] }) else {
+                        break
+                    }
                     edge = next
                 }
                 result.polylines.append(line)
@@ -138,10 +157,14 @@ enum STLFeatureEdges {
 
             // Open chains and junctions first, so a chain is never split in the middle...
             for vertex in 0..<representatives.count where adjacency[vertex].count != 2 {
-                for edge in adjacency[vertex] where !used[edge] { walk(from: Int32(vertex), along: edge) }
+                for edge in adjacency[vertex] where !used[edge] {
+                    walk(from: Int32(vertex), along: edge)
+                }
             }
             // ...then whatever is left is a closed loop.
-            for edge in 0..<features.count where !used[edge] { walk(from: features[edge].0, along: edge) }
+            for edge in 0..<features.count where !used[edge] {
+                walk(from: features[edge].0, along: edge)
+            }
         }
 
         // 5. Smooth shading: union the corners of triangles that meet across a non-feature edge.
@@ -149,25 +172,34 @@ enum STLFeatureEdges {
             var parent = (0..<Int32(points.count)).map { $0 }
             func find(_ x: Int32) -> Int32 {
                 var x = x
-                while parent[Int(x)] != x { parent[Int(x)] = parent[Int(parent[Int(x)])]; x = parent[Int(x)] }
+                while parent[Int(x)] != x {
+                    parent[Int(x)] = parent[Int(parent[Int(x)])]
+                    x = parent[Int(x)]
+                }
                 return x
             }
             func corner(_ triangle: Int32, _ vertex: Int32) -> Int32 {
                 let base = Int(triangle) * 3
-                for k in 0..<3 where ids[base + k] == vertex { return Int32(base + k) }
+                for k in 0..<3 where ids[base + k] == vertex {
+                    return Int32(base + k)
+                }
                 return Int32(base)
             }
             for edge in smooth {
                 for vertex in [edge.u, edge.v] {
                     let a = find(corner(edge.a, vertex)), b = find(corner(edge.b, vertex))
-                    if a != b { parent[Int(a)] = b }
+                    if a != b {
+                        parent[Int(a)] = b
+                    }
                 }
             }
             var indexOfRoot: [Int32: UInt32] = [:]
             var sums: [SIMD3<Double>] = []
             result.indices.reserveCapacity(points.count)
             for c in 0..<points.count {
-                if c % checkInterval == 0 { try Task.checkCancellation() }
+                if c % checkInterval == 0 {
+                    try Task.checkCancellation()
+                }
                 let root = find(Int32(c))
                 let index: UInt32
                 if let existing = indexOfRoot[root] {

@@ -57,8 +57,10 @@ final class STEPTessellator {
             throw STEP.ParseError("Chord tolerance must be finite and positive", kind: .invalidOptions)
         }
         if model.bodies.isEmpty {
-            diagnose(nil, "No bodies to tessellate: the edge pass found no supported solid or shell (see the edge notes)",
-                     .warning, code: "no-bodies")
+            diagnose(nil,
+                     "No bodies to tessellate: the edge pass found no supported solid or shell (see the edge notes)",
+                     .warning,
+                     code: "no-bodies")
         }
         let edgesByBody = Dictionary(grouping: model.edges, by: { $0.id.bodyID })
         for body in model.bodies {
@@ -68,10 +70,11 @@ final class STEPTessellator {
         return surfaces
     }
 
-    private func diagnose(_ id: Int?, _ message: String, _ severity: STEP.Diagnostic.Severity, code: String) {
-        surfaces.diagnostics.append(
-            STEP.Diagnostic(entityID: id, message: message, severity: severity, code: code)
-        )
+    private func diagnose(_ id: Int?,
+                          _ message: String,
+                          _ severity: STEP.Diagnostic.Severity,
+                          code: String) {
+        surfaces.diagnostics.append(STEP.Diagnostic(entityID: id, message: message, severity: severity, code: code))
     }
 
     // MARK: Bodies
@@ -86,17 +89,23 @@ final class STEPTessellator {
             faces = try reader.collectFaces(bodyID: body.id.entityID)
         } catch let error as STEP.ParseError {
             surfaces.unsurfacedBodies.append(body.id)
-            surfaces.faceFailures.append(
-                STEP.FaceFailure(bodyID: body.id, faceID: nil, surfaceID: nil, surfaceType: nil, reason: error.description)
-            )
-            diagnose(body.id.entityID, "No surface for body #\(body.id.entityID): \(error.description)",
-                     .skipped, code: "body-unsurfaced")
+            surfaces.faceFailures.append(STEP.FaceFailure(bodyID: body.id,
+                                                          faceID: nil,
+                                                          surfaceID: nil,
+                                                          surfaceType: nil,
+                                                          reason: error.description))
+            diagnose(body.id.entityID,
+                     "No surface for body #\(body.id.entityID): \(error.description)",
+                     .skipped,
+                     code: "body-unsurfaced")
             return
         }
         surfaces.reachableFaceCount += faces.count
         if faces.isEmpty {
-            diagnose(body.id.entityID, "Body #\(body.id.entityID) has no faces, so there is nothing to fill",
-                     .warning, code: "no-faces")
+            diagnose(body.id.entityID,
+                     "Body #\(body.id.entityID) has no faces, so there is nothing to fill",
+                     .warning,
+                     code: "no-faces")
             return
         }
         let edgeByID = Dictionary(edges.map { ($0.id.entityID, $0) }, uniquingKeysWith: { first, _ in first })
@@ -142,9 +151,11 @@ final class STEPTessellator {
                 failedIDs.append(face.id)
                 let type = surfaceID.flatMap { reader.surfaceTypeName($0) }
                 let reason = explain(error.description, edges: edges)
-                surfaces.faceFailures.append(
-                    STEP.FaceFailure(bodyID: body.id, faceID: face.id, surfaceID: surfaceID, surfaceType: type, reason: reason)
-                )
+                surfaces.faceFailures.append(STEP.FaceFailure(bodyID: body.id,
+                                                              faceID: face.id,
+                                                              surfaceID: surfaceID,
+                                                              surfaceType: type,
+                                                              reason: reason))
                 let on = type.map { " on \($0)" + (surfaceID.map { " #\($0)" } ?? "") } ?? ""
                 diagnose(face.id, "Face #\(face.id)\(on) not tessellated: \(reason)", .skipped, code: "face-failed")
             }
@@ -156,8 +167,10 @@ final class STEPTessellator {
             let why = keepPartial
                 ? "all \(faces.count) faces could not be tessellated"
                 : "\(failed) of \(faces.count) faces could not be tessellated, so the whole body is left unfilled"
-            diagnose(body.id.entityID, "No filled faces for body #\(body.id.entityID): \(why) (edges are still drawn)",
-                     .skipped, code: "body-unfilled")
+            diagnose(body.id.entityID,
+                     "No filled faces for body #\(body.id.entityID): \(why) (edges are still drawn)",
+                     .skipped,
+                     code: "body-unfilled")
         } else if mesh.triangleCount > 0 {
             surfaces.tessellatedFaceCount += faces.count - failed
             mesh.failedFaceIDs = failedIDs
@@ -165,11 +178,14 @@ final class STEPTessellator {
             if failed > 0 {
                 diagnose(body.id.entityID,
                          "Body #\(body.id.entityID) is partly filled: \(failed) of \(faces.count) faces could not be tessellated and are left out of the mesh (edges behind them are not hidden)",
-                         .warning, code: "body-partial")
+                         .warning,
+                         code: "body-partial")
             }
         } else {
-            diagnose(body.id.entityID, "Body #\(body.id.entityID): all \(faces.count) faces tessellated to zero triangles",
-                     .warning, code: "zero-triangles")
+            diagnose(body.id.entityID,
+                     "Body #\(body.id.entityID): all \(faces.count) faces tessellated to zero triangles",
+                     .warning,
+                     code: "zero-triangles")
         }
     }
 
@@ -179,7 +195,9 @@ final class STEPTessellator {
         guard message.contains("has no extracted geometry"),
               let range = message.range(of: #"#\d+"#, options: .regularExpression),
               let edgeID = Int(message[range].dropFirst()),
-              let note = model.diagnostics.first(where: { $0.entityID == edgeID }) else { return message }
+              let note = model.diagnostics.first(where: { $0.entityID == edgeID }) else {
+            return message
+        }
         return "\(message) (edge note: \(note.message))"
     }
 
@@ -212,13 +230,17 @@ final class STEPTessellator {
                 throw STEP.ParseError("Boundary edge #\(edgeID) has no extracted geometry")
             }
             let piece = orientation == "T" ? edge.points : Array(edge.points.reversed())
-            guard let first = piece.first else { continue }
+            guard let first = piece.first else {
+                continue
+            }
             if let last = points.last {
                 guard simd_distance(last, first) <= tolerances.connection else {
                     throw STEP.ParseError("Face loop is not connected at edge #\(edgeID)")
                 }
                 for point in piece.dropFirst() {
-                    if simd_distance(point, points[points.count - 1]) > 1e-12 { points.append(point) }
+                    if simd_distance(point, points[points.count - 1]) > 1e-12 {
+                        points.append(point)
+                    }
                 }
             } else {
                 points = piece
@@ -269,8 +291,12 @@ final class STEPTessellator {
         var windingU: Int
         var windingV: Int
 
-        var uRange: ClosedRange<Double> { range(\.u) }
-        var vRange: ClosedRange<Double> { range(\.v) }
+        var uRange: ClosedRange<Double> {
+            range(\.u)
+        }
+        var vRange: ClosedRange<Double> {
+            range(\.v)
+        }
 
         private func range(_ key: KeyPath<Vertex, Double>) -> ClosedRange<Double> {
             var low = closing[keyPath: key]
@@ -310,7 +336,9 @@ final class STEPTessellator {
         // surface that crosses itself.
         var raw: [STEP.Surface.Parameters] = []
         raw.reserveCapacity(points.count)
-        for point in points { raw.append(surface.parameters(of: point, near: raw.last)) }
+        for point in points {
+            raw.append(surface.parameters(of: point, near: raw.last))
+        }
         // Analytic surfaces project exactly. A B-spline's inverse is searched for, and a boundary
         // that does not lie on it (a damaged file, or a search that missed) would be meshed
         // somewhere else, so it fails with the distance instead.
@@ -455,10 +483,19 @@ final class STEPTessellator {
         let triangulateMs = milliseconds(triangulateStart.duration(to: clock.now))
         let totalMs = milliseconds(faceStart.duration(to: clock.now))
         if totalMs > 100 {
-            diagnose(id, String(format: "Face #%d on %@ took %.0f ms: %d boundary points (extract %.0f ms, parametrize %.0f ms), "
-                                + "triangulate %.0f ms, %d triangles", id, surface.kindName, totalMs, boundaryPoints,
-                                extractMs, parametrizeMs, triangulateMs, result.triangles.count),
-                     .info, code: "slow-face")
+            diagnose(id,
+                     String(format: "Face #%d on %@ took %.0f ms: %d boundary points (extract %.0f ms, parametrize %.0f ms), "
+                            + "triangulate %.0f ms, %d triangles",
+                            id,
+                            surface.kindName,
+                            totalMs,
+                            boundaryPoints,
+                            extractMs,
+                            parametrizeMs,
+                            triangulateMs,
+                            result.triangles.count),
+                     .info,
+                     code: "slow-face")
         }
         // A face whose triangles cover next to no area although its boundary encloses some was not
         // meshed where it lies (a seam that came out at the wrong parameter, say): it draws as nothing.
@@ -468,9 +505,15 @@ final class STEPTessellator {
             meshArea += simd_length(simd_cross(b - a, c - a)) / 2
         }
         if perimeter > 0, meshArea / (perimeter * perimeter) < 1e-5 {
-            diagnose(id, String(format: "Face #%d on %@ is marked filled but its %d triangles cover %.3g mm² inside a %.3g mm boundary; the face is probably meshed in the wrong place or collapsed and may not draw",
-                                id, surface.kindName, result.triangles.count, meshArea, perimeter),
-                     .warning, code: "face-collapsed")
+            diagnose(id,
+                     String(format: "Face #%d on %@ is marked filled but its %d triangles cover %.3g mm² inside a %.3g mm boundary; the face is probably meshed in the wrong place or collapsed and may not draw",
+                            id,
+                            surface.kindName,
+                            result.triangles.count,
+                            meshArea,
+                            perimeter),
+                     .warning,
+                     code: "face-collapsed")
         }
 
         // The surface normal is a face's front unless same_sense is false; a reversed shell
@@ -496,12 +539,10 @@ final class STEPTessellator {
                 mesh.indices.append(contentsOf: [a, b, c])
             }
         }
-        mesh.faces.append(
-            STEP.FaceMesh(faceID: id,
-                          surface: surface,
-                          sameSense: parsed.sameSense,
-                          triangles: firstTriangle..<(firstTriangle + result.triangles.count))
-        )
+        mesh.faces.append(STEP.FaceMesh(faceID: id,
+                                        surface: surface,
+                                        sameSense: parsed.sameSense,
+                                        triangles: firstTriangle..<(firstTriangle + result.triangles.count)))
     }
 
     /// A plane needs no interior points, so its region is triangulated from the boundary alone:
@@ -519,7 +560,8 @@ final class STEPTessellator {
             holes.append(loops[index].vertices)
         }
         do {
-            return try STEPPolygonTriangulator.triangulate(outer: loops[outerIndex].vertices, holes: holes,
+            return try STEPPolygonTriangulator.triangulate(outer: loops[outerIndex].vertices,
+                                                           holes: holes,
                                                            triangleLimit: triangleBudget)
         } catch let error as STEP.ParseError {
             // Running out of triangles is the same answer from the slab sweep, so it is not retried.
@@ -585,7 +627,8 @@ final class STEPTessellator {
                 }
                 let wrapGap = covered[0].0 + period - reach
                 if wrapGap > bestGap {
-                    bestGap = wrapGap; start = reach + wrapGap / 2
+                    bestGap = wrapGap
+                    start = reach + wrapGap / 2
                 }
                 guard bestGap > 1e-6 else {
                     throw STEP.ParseError("Face contains the poles of its \(surface.kindName) with holes that leave no room for its seam; not supported yet")
@@ -593,12 +636,16 @@ final class STEPTessellator {
             }
             let window = start...(start + period)
             var bottomFrom = low, bottomTo = low, topFrom = high, topTo = high
-            bottomFrom.u = window.lowerBound; bottomTo.u = window.upperBound
-            topFrom.u = window.lowerBound; topTo.u = window.upperBound
+            bottomFrom.u = window.lowerBound
+            bottomTo.u = window.upperBound
+            topFrom.u = window.lowerBound
+            topTo.u = window.upperBound
             var segments = [STEPSlabTriangulator.Segment(a: bottomFrom, b: bottomTo),
                             STEPSlabTriangulator.Segment(a: topFrom, b: topTo)]
             for loop in plain {
-                segments.append(contentsOf: try align(loop, surface: surface, referenceU: window,
+                segments.append(contentsOf: try align(loop,
+                                                      surface: surface,
+                                                      referenceU: window,
                                                       referenceV: low.v...high.v).segments)
             }
             return segments
@@ -638,8 +685,10 @@ final class STEPTessellator {
                 if index == reference {
                     segments.append(contentsOf: loop.segments)
                 } else {
-                    let aligned = try align(loop, surface: surface,
-                                            referenceU: plain[reference].uRange, referenceV: plain[reference].vRange)
+                    let aligned = try align(loop,
+                                            surface: surface,
+                                            referenceU: plain[reference].uRange,
+                                            referenceV: plain[reference].vRange)
                     segments.append(contentsOf: aligned.segments)
                 }
             }
@@ -781,12 +830,11 @@ final class STEPTessellator {
                         return b
                     }
                     let t = (u - a.u) / (b.u - a.u)
-                    return STEPSlabTriangulator.Vertex(u: u, v: a.v + (b.v - a.v) * t,
+                    return STEPSlabTriangulator.Vertex(u: u,
+                                                       v: a.v + (b.v - a.v) * t,
                                                        position: a.position + (b.position - a.position) * t)
                 }
-                result.append(
-                    STEPSlabTriangulator.Segment(a: vertex(at: from), b: vertex(at: to))
-                )
+                result.append(STEPSlabTriangulator.Segment(a: vertex(at: from), b: vertex(at: to)))
             }
         }
         return result
@@ -830,6 +878,7 @@ final class STEPTessellator {
             rows = { _, low, high in Int((abs(high - low) / step).rounded(.up)) }
         }
         return STEPSlabTriangulator.Sampling(evaluate: { u, v in surface.point(u: u, v: v) },
-                                             rows: rows, latticeStep: lattice)
+                                             rows: rows,
+                                             latticeStep: lattice)
     }
 }

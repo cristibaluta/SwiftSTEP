@@ -42,7 +42,9 @@ enum STEPPolygonTriangulator {
 
     /// `outer` and each of `holes` are closed loops without a repeated end point, in either
     /// direction. The result's vertices are the used boundary points, unchanged.
-    static func triangulate(outer: [Vertex], holes: [[Vertex]], triangleLimit: Int) throws -> STEPSlabTriangulator.Result {
+    static func triangulate(outer: [Vertex],
+                            holes: [[Vertex]],
+                            triangleLimit: Int) throws -> STEPSlabTriangulator.Result {
         guard outer.count >= 3 else {
             throw STEP.ParseError("Face has no boundary")
         }
@@ -182,8 +184,14 @@ enum STEPPolygonTriangulator {
             x[a] == x[b] && y[a] == y[b]
         }
 
-        private static func inTriangle(_ ax: Double, _ ay: Double, _ bx: Double, _ by: Double,
-                                       _ cx: Double, _ cy: Double, _ px: Double, _ py: Double) -> Bool {
+        private static func inTriangle(_ ax: Double,
+                                       _ ay: Double,
+                                       _ bx: Double,
+                                       _ by: Double,
+                                       _ cx: Double,
+                                       _ cy: Double,
+                                       _ px: Double,
+                                       _ py: Double) -> Bool {
             (cx - px) * (ay - py) >= (ax - px) * (cy - py)
                 && (ax - px) * (by - py) >= (bx - px) * (ay - py)
                 && (bx - px) * (cy - py) >= (cx - px) * (by - py)
@@ -198,17 +206,30 @@ enum STEPPolygonTriangulator {
             value > 0 ? 1 : (value < 0 ? -1 : 0)
         }
 
-        private func intersects(_ p1: Int, _ q1: Int, _ p2: Int, _ q2: Int) -> Bool {
+        private func intersects(_ p1: Int,
+                                _ q1: Int,
+                                _ p2: Int,
+                                _ q2: Int) -> Bool {
             let o1 = Self.sign(area(p1, q1, p2))
             let o2 = Self.sign(area(p1, q1, q2))
             let o3 = Self.sign(area(p2, q2, p1))
             let o4 = Self.sign(area(p2, q2, q1))
 
-            if o1 != o2 && o3 != o4 { return true }
-            if o1 == 0 && onSegment(p1, p2, q1) { return true }
-            if o2 == 0 && onSegment(p1, q2, q1) { return true }
-            if o3 == 0 && onSegment(p2, p1, q2) { return true }
-            if o4 == 0 && onSegment(p2, q1, q2) { return true }
+            if o1 != o2 && o3 != o4 {
+                return true
+            }
+            if o1 == 0 && onSegment(p1, p2, q1) {
+                return true
+            }
+            if o2 == 0 && onSegment(p1, q2, q1) {
+                return true
+            }
+            if o3 == 0 && onSegment(p2, p1, q2) {
+                return true
+            }
+            if o4 == 0 && onSegment(p2, q1, q2) {
+                return true
+            }
 
             return false
         }
@@ -440,7 +461,9 @@ enum STEPPolygonTriangulator {
 
             while prev[ear] != next[ear] {
                 work += 1
-                if work & 255 == 0 { try Task.checkCancellation() }
+                if work & 255 == 0 {
+                    try Task.checkCancellation()
+                }
                 let before = prev[ear]
                 let after = next[ear]
                 if isEar(ear) {

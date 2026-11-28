@@ -149,7 +149,7 @@ enum STEPSlabTriangulator {
 
             var newRight: [ColumnKey: [Int]] = [:]
             var i = 0
-            
+
             while i < cuts.count {
                 let low = cuts[i]
                 let high = cuts[i + 1]
@@ -186,7 +186,11 @@ enum STEPSlabTriangulator {
         var high = representatives.count
         while low < high {
             let middle = (low + high) / 2
-            if representatives[middle] < value { low = middle + 1 } else { high = middle }
+            if representatives[middle] < value {
+                low = middle + 1
+            } else {
+                high = middle
+            }
         }
         var best = representatives[min(low, representatives.count - 1)]
         if low > 0, abs(representatives[low - 1] - value) < abs(best - value) {
@@ -212,7 +216,10 @@ enum STEPSlabTriangulator {
 
     /// Points from `low` to `high` along one line of constant u: the two boundary points,
     /// plus surface points between them when the surface is curved along v.
-    private static func column(_ result: inout Result, u: Double, low: Vertex, high: Vertex,
+    private static func column(_ result: inout Result,
+                               u: Double,
+                               low: Vertex,
+                               high: Vertex,
                                sampling: Sampling) -> [Int] {
 
         let rows = min(maximumRowsPerColumn, max(1, sampling.rows?(u, low.v, high.v) ?? 1))
@@ -235,7 +242,10 @@ enum STEPSlabTriangulator {
     }
 
     /// Zips two columns (left, right) into triangles, advancing whichever is behind.
-    private static func strip(_ result: inout Result, _ a: [Int], _ b: [Int], triangleLimit: Int) throws {
+    private static func strip(_ result: inout Result,
+                              _ a: [Int],
+                              _ b: [Int],
+                              triangleLimit: Int) throws {
 
         let m = a.count - 1
         let n = b.count - 1

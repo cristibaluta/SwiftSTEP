@@ -24,7 +24,7 @@ struct STEPTokenizer {
     }
     private func progress(from start: Int) throws {
         if (position - start) % 4096 == 0 {
-            try Task.checkCancellation() 
+            try Task.checkCancellation()
         }
         guard position - start <= Self.maximumTokenBytes else {
             throw STEP.ParseError("Token exceeds size limit at byte \(start)", kind: .limitExceeded)
@@ -58,7 +58,9 @@ struct STEPTokenizer {
                     }
                     position += 1
                 }
-                guard closed else { throw STEP.ParseError("Unterminated comment", kind: .truncated) }
+                guard closed else {
+                    throw STEP.ParseError("Unterminated comment", kind: .truncated)
+                }
             } else {
                 break
             }
@@ -136,7 +138,8 @@ struct STEPTokenizer {
                 isReal = true
                 position += 1
                 while position < end && digit(data[position]) {
-                    digits += 1; position += 1
+                    digits += 1
+                    position += 1
                     try progress(from: start)
                 }
             }

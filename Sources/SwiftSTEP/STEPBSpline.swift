@@ -3,7 +3,9 @@ import simd
 
 /// Closest point on a segment, shared by polyline projection and flatness probes.
 enum STEPSegment {
-    static func closest(to point: SIMD3<Double>, _ a: SIMD3<Double>, _ b: SIMD3<Double>) -> (u: Double, distance: Double) {
+    static func closest(to point: SIMD3<Double>,
+                        _ a: SIMD3<Double>,
+                        _ b: SIMD3<Double>) -> (u: Double, distance: Double) {
         let ab = b - a
         let length2 = simd_length_squared(ab)
         let u = length2 > 0 ? min(1, max(0, simd_dot(point - a, ab) / length2)) : 0
@@ -23,8 +25,11 @@ struct STEPBSpline {
     /// Expanded knot vector: `controlPoints.count + degree + 1` entries.
     let knots: [Double]
 
-    init(degree: Int, controlPoints: [SIMD3<Double>], weights: [Double]?,
-         multiplicities: [Int], knotValues: [Double]) throws {
+    init(degree: Int,
+         controlPoints: [SIMD3<Double>],
+         weights: [Double]?,
+         multiplicities: [Int],
+         knotValues: [Double]) throws {
         guard (1...Self.maximumDegree).contains(degree) else {
             throw STEP.ParseError("Unsupported B-spline degree \(degree)")
         }
@@ -62,21 +67,27 @@ struct STEPBSpline {
                 throw STEP.ParseError("B-spline weights must be positive and match the control points")
             }
         }
-        guard expanded[degree] < expanded[count] else { throw STEP.ParseError("B-spline has an empty parameter domain") }
+        guard expanded[degree] < expanded[count] else {
+            throw STEP.ParseError("B-spline has an empty parameter domain")
+        }
         self.degree = degree
         self.controlPoints = controlPoints
         self.weights = weights
         knots = expanded
     }
 
-    var domain: ClosedRange<Double> { knots[degree]...knots[controlPoints.count] }
+    var domain: ClosedRange<Double> {
+        knots[degree]...knots[controlPoints.count]
+    }
 
     /// Distinct knot values strictly inside the domain, ascending.
     func interiorBreakpoints() -> [Double] {
         let range = domain
         var result: [Double] = []
         for value in knots[degree...controlPoints.count] where value > range.lowerBound && value < range.upperBound {
-            if result.last != value { result.append(value) }
+            if result.last != value {
+                result.append(value)
+            }
         }
         return result
     }
@@ -87,9 +98,15 @@ struct STEPBSpline {
         var high = controlPoints.count - 1
         while low < high {
             let middle = (low + high + 1) / 2
-            if knots[middle] <= t { low = middle } else { high = middle - 1 }
+            if knots[middle] <= t {
+                low = middle
+            } else {
+                high = middle - 1
+            }
         }
-        while low > degree && knots[low] == knots[low + 1] { low -= 1 }
+        while low > degree && knots[low] == knots[low + 1] {
+            low -= 1
+        }
         return low
     }
 
@@ -105,8 +122,13 @@ struct STEPBSpline {
             let values = scratch.baseAddress!
             var h = SIMD4<Double>()
             knots.withUnsafeBufferPointer { knotBuffer in
-                STEPBasis.evaluate(degree: p, knots: knotBuffer, span: k, at: t, values: values,
-                                   derivatives: nil, work: values + (p + 1))
+                STEPBasis.evaluate(degree: p,
+                                   knots: knotBuffer,
+                                   span: k,
+                                   at: t,
+                                   values: values,
+                                   derivatives: nil,
+                                   work: values + (p + 1))
             }
             for j in 0...p {
                 let index = k - p + j
@@ -124,14 +146,19 @@ struct STEPBSpline {
     ///
     /// Every knot span first starts as `degree` pieces (at least 2), so no piece holds a whole
     /// S-bend that midpoint flatness would accept; refinement is then judged by probes.
-    func sample(from a: Double, to b: Double, tolerance: Double, pointBudget: Int) -> STEPAdaptiveSampler.Sampling {
+    func sample(from a: Double,
+                to b: Double,
+                tolerance: Double,
+                pointBudget: Int) -> STEPAdaptiveSampler.Sampling {
         var breaks = [a]
         breaks.append(contentsOf: interiorBreakpoints().filter { $0 > a && $0 < b })
         breaks.append(b)
         let parts = max(2, degree)
         var base: [Double] = []
         for (lo, hi) in zip(breaks, breaks.dropFirst()) {
-            for i in 0..<parts { base.append(lo + (hi - lo) * Double(i) / Double(parts)) }
+            for i in 0..<parts {
+                base.append(lo + (hi - lo) * Double(i) / Double(parts))
+            }
         }
         base.append(b)
         return STEPAdaptiveSampler.sample(parameters: base, tolerance: tolerance, pointBudget: pointBudget) { point(at: $0) }
@@ -167,7 +194,10 @@ struct STEPBSplineProjector {
         var bestSquared = Double.infinity
         for (index, sample) in samples.enumerated() {
             let squared = simd_distance_squared(sample.point, target)
-            if squared < bestSquared { best = index; bestSquared = squared }
+            if squared < bestSquared {
+                best = index
+                bestSquared = squared
+            }
         }
         func squaredDistance(_ t: Double) -> Double { simd_distance_squared(spline.point(at: t), target) }
 
@@ -180,11 +210,17 @@ struct STEPBSplineProjector {
         var fd = squaredDistance(d)
         for _ in 0..<60 {
             if fc < fd {
-                b = d; d = c; fd = fc
-                c = b - ratio * (b - a); fc = squaredDistance(c)
+                b = d
+                d = c
+                fd = fc
+                c = b - ratio * (b - a)
+                fc = squaredDistance(c)
             } else {
-                a = c; c = d; fc = fd
-                d = a + ratio * (b - a); fd = squaredDistance(d)
+                a = c
+                c = d
+                fc = fd
+                d = a + ratio * (b - a)
+                fd = squaredDistance(d)
             }
         }
         let refined = (a + b) / 2

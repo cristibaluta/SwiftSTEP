@@ -52,14 +52,19 @@ extension STEP {
         /// Short stable identifier of the kind of note, e.g. `unsupported-curve` or `chord-cap`.
         public let code: String
 
-        public init(entityID: Int?, message: String, severity: Severity = .warning, code: String = "unspecified") {
+        public init(entityID: Int?,
+                    message: String,
+                    severity: Severity = .warning,
+                    code: String = "unspecified") {
             self.entityID = entityID
             self.message = message
             self.severity = severity
             self.code = code
         }
 
-        public var description: String { entityID.map { "#\($0): \(message)" } ?? message }
+        public var description: String {
+            entityID.map { "#\($0): \(message)" } ?? message
+        }
     }
 
     /// One body as it sits in the output: the representation and body entity that define its
@@ -111,8 +116,13 @@ extension STEP {
         /// the file. `nil` when it is `$` or empty. `\X2\...\X0\` style escapes are decoded.
         public let name: String?
 
-        public init(id: BodyID, contextID: Int, unitScaleToMM: Double, unitsAssumed: Bool, uncertaintyMM: Double? = nil,
-                    bounds: Bounds? = nil, name: String? = nil) {
+        public init(id: BodyID,
+                    contextID: Int,
+                    unitScaleToMM: Double,
+                    unitsAssumed: Bool,
+                    uncertaintyMM: Double? = nil,
+                    bounds: Bounds? = nil,
+                    name: String? = nil) {
             self.id = id
             self.contextID = contextID
             self.unitScaleToMM = unitScaleToMM
@@ -175,8 +185,15 @@ extension STEP {
         /// The exact curve behind `points`; see `Curve`.
         public let curve: Curve
 
-        public init(id: EdgeID, kind: CurveKind, points: [SIMD3<Double>], startVertexID: Int?, endVertexID: Int?,
-                    adjacentFaceIDs: [Int], chordError: Double = 0, isSeam: Bool = false, curve: Curve = .other) {
+        public init(id: EdgeID,
+                    kind: CurveKind,
+                    points: [SIMD3<Double>],
+                    startVertexID: Int?,
+                    endVertexID: Int?,
+                    adjacentFaceIDs: [Int],
+                    chordError: Double = 0,
+                    isSeam: Bool = false,
+                    curve: Curve = .other) {
             self.id = id
             self.kind = kind
             self.points = points
@@ -205,11 +222,15 @@ extension STEP {
             }
         }
 
-        public var size: SIMD3<Double> { max - min }
+        public var size: SIMD3<Double> {
+            max - min
+        }
 
         /// Where a viewer places the part like a workpiece: min X, min Y and the top (max Z).
         /// `SurfaceModel.origin` uses the same point, so triangles and edges stay registered.
-        public var workpieceOrigin: SIMD3<Double> { SIMD3<Double>(min.x, min.y, max.z) }
+        public var workpieceOrigin: SIMD3<Double> {
+            SIMD3<Double>(min.x, min.y, max.z)
+        }
     }
 
     /// The file's `FILE_DESCRIPTION`, `FILE_NAME` and `FILE_SCHEMA` header records. Fields a file
@@ -247,7 +268,9 @@ extension STEP {
         public internal(set) var indexedEntityCount = 0
         /// Distinct edges reachable from the supported bodies (not every EDGE_CURVE in the file).
         public internal(set) var reachableEdgeCount = 0
-        public var skippedEdgeCount: Int { reachableEdgeCount - edges.count }
+        public var skippedEdgeCount: Int {
+            reachableEdgeCount - edges.count
+        }
     }
 
     public struct Options: Sendable {
@@ -282,7 +305,7 @@ extension STEP {
                     keepPartialSurfaces: Bool = true,
                     maximumTriangleCount: Int = 1_000_000,
                     maximumInstanceCount: Int = 100_000) {
-            
+
             self.assumedUnitScaleToMM = assumedUnitScaleToMM
             self.chordToleranceMM = chordToleranceMM
             self.maximumEntityCount = maximumEntityCount
@@ -341,7 +364,9 @@ extension STEP.Geometry {
     }
 
     /// For each body, its failed faces grouped by surface kind and reason, with a hint.
-    private static func describeFailures(of bodies: [STEP.BodyID], in faces: STEP.SurfaceModel, into lines: inout [String]) {
+    private static func describeFailures(of bodies: [STEP.BodyID],
+                                         in faces: STEP.SurfaceModel,
+                                         into lines: inout [String]) {
         for body in bodies {
             let failures = faces.faceFailures.filter { $0.bodyID == body }
             lines.append("  Body #\(body.entityID)")
@@ -350,7 +375,9 @@ extension STEP.Geometry {
             var order: [String] = []
             for failure in failures {
                 let key = "\(failure.surfaceType ?? "-")|\(normalized(failure.reason))"
-                if groups[key] == nil { order.append(key) }
+                if groups[key] == nil {
+                    order.append(key)
+                }
                 groups[key, default: []].append(failure)
             }
             for key in order {

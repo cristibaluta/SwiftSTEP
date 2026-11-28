@@ -28,12 +28,16 @@ final class STEPFile {
         try lexer.expect(.symbol(59))
         while true {
             let token = try lexer.next()
-            if token == .word("ENDSEC") { break }
+            if token == .word("ENDSEC") {
+                break
+            }
             guard case .word(let name) = token else {
                 throw STEP.ParseError("Invalid HEADER record", kind: token == .end ? .truncated : .malformed)
             }
             let range = try Self.componentRange(in: &lexer)
-            if headerRanges[name] == nil { headerRanges[name] = range }
+            if headerRanges[name] == nil {
+                headerRanges[name] = range
+            }
             try lexer.expect(.symbol(59))
         }
         try lexer.expect(.symbol(59))
@@ -48,7 +52,9 @@ final class STEPFile {
             guard case .reference(let id) = token else {
                 throw STEP.ParseError("Expected entity record", kind: token == .end ? .truncated : .malformed)
             }
-            guard index[id] == nil else { throw STEP.ParseError("Duplicate entity #\(id)") }
+            guard index[id] == nil else {
+                throw STEP.ParseError("Duplicate entity #\(id)")
+            }
             guard index.count < maximumEntityCount else {
                 throw STEP.ParseError("Entity count limit exceeded", kind: .limitExceeded)
             }
@@ -60,7 +66,9 @@ final class STEPFile {
             } else if first == .symbol(40) {
                 while true {
                     let part = try lexer.next()
-                    if part == .symbol(41) { break }
+                    if part == .symbol(41) {
+                        break
+                    }
                     guard case .word(let type) = part, !components.contains(where: { $0.type == type }) else {
                         throw STEP.ParseError("Invalid complex entity #\(id)")
                     }
@@ -69,7 +77,9 @@ final class STEPFile {
                         throw STEP.ParseError("Too many complex components", kind: .limitExceeded)
                     }
                 }
-                guard !components.isEmpty else { throw STEP.ParseError("Empty complex entity #\(id)") }
+                guard !components.isEmpty else {
+                    throw STEP.ParseError("Empty complex entity #\(id)")
+                }
             } else {
                 throw STEP.ParseError("Missing type for #\(id)")
             }

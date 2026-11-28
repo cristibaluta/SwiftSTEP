@@ -95,7 +95,10 @@ enum STEPAdaptiveSampler {
 
     /// `parameters` are the starting breakpoints, ascending or descending; the output follows
     /// their order and always contains every one of them.
-    static func sample(parameters: [Double], tolerance: Double, pointBudget: Int, maximumDepth: Int = 12,
+    static func sample(parameters: [Double],
+                       tolerance: Double,
+                       pointBudget: Int,
+                       maximumDepth: Int = 12,
                        point: (Double) -> SIMD3<Double>) -> Sampling {
         struct Piece {
             let ta: Double, pa: SIMD3<Double>, tb: Double, pb: SIMD3<Double>, depth: Int
@@ -172,7 +175,10 @@ final class STEPCurveResolver {
     private let tolerances: STEPTolerances
 
     /// `tolerances` defaults to what `chordTolerance` alone implies (no accuracy declared by the file).
-    init(file: STEPFile, scaleToMM: Double, chordTolerance: Double, tolerances: STEPTolerances? = nil,
+    init(file: STEPFile,
+         scaleToMM: Double,
+         chordTolerance: Double,
+         tolerances: STEPTolerances? = nil,
          angleScaleToRadians: @escaping () throws -> Double) {
         self.file = file
         scale = scaleToMM
@@ -191,19 +197,28 @@ final class STEPCurveResolver {
     }
 
     private func edgeEnds(_ startVertexID: Int, _ endVertexID: Int, sameSense: Bool) throws -> EdgeEnds {
-        EdgeEnds(startVertexID: startVertexID, endVertexID: endVertexID,
-                 start: try vertex(startVertexID), end: try vertex(endVertexID), sameSense: sameSense)
+        EdgeEnds(startVertexID: startVertexID,
+                 endVertexID: endVertexID,
+                 start: try vertex(startVertexID),
+                 end: try vertex(endVertexID),
+                 sameSense: sameSense)
     }
 
     /// `startVertexID`/`endVertexID` are canonical EDGE_CURVE order; `sameSense` says whether
     /// start → end runs along `curveID`'s own direction. ORIENTED_EDGE never reaches here.
-    func resolve(curveID: Int, startVertexID: Int, endVertexID: Int, sameSense: Bool) throws -> STEPResolvedCurve {
+    func resolve(curveID: Int,
+                 startVertexID: Int,
+                 endVertexID: Int,
+                 sameSense: Bool) throws -> STEPResolvedCurve {
         let (basisID, trimParameters) = try peel(curveID)
         if file.hasType(basisID, "COMPOSITE_CURVE") {
-            return try fit(try compositeRun(basisID), startVertexID: startVertexID, endVertexID: endVertexID,
+            return try fit(try compositeRun(basisID),
+                           startVertexID: startVertexID,
+                           endVertexID: endVertexID,
                            sameSense: sameSense)
         }
-        return try resolve(basisID: basisID, trimParameters: trimParameters,
+        return try resolve(basisID: basisID,
+                           trimParameters: trimParameters,
                            ends: { try self.edgeEnds(startVertexID, endVertexID, sameSense: sameSense) })
     }
 
@@ -212,7 +227,9 @@ final class STEPCurveResolver {
     func resolveWire(curveID: Int, allowComposite: Bool = true) throws -> STEPResolvedCurve {
         let (basisID, trimParameters) = try peel(curveID)
         if file.hasType(basisID, "COMPOSITE_CURVE") {
-            guard allowComposite else { throw STEP.ParseError("Nested composite curve at #\(basisID) is not supported") }
+            guard allowComposite else {
+                throw STEP.ParseError("Nested composite curve at #\(basisID) is not supported")
+            }
             return try compositeRun(basisID)
         }
         let ends = try wireEnds(basisID, trimParameters)
@@ -225,8 +242,11 @@ final class STEPCurveResolver {
 
     private func wireEnds(_ basisID: Int, _ trimParameters: [STEPValue]?) throws -> EdgeEnds {
         func ends(_ start: SIMD3<Double>, _ end: SIMD3<Double>, closed: Bool = false) -> EdgeEnds {
-            EdgeEnds(startVertexID: Self.wireStartID, endVertexID: closed ? Self.wireStartID : Self.wireEndID,
-                     start: start, end: end, sameSense: true)
+            EdgeEnds(startVertexID: Self.wireStartID,
+                     endVertexID: closed ? Self.wireStartID : Self.wireEndID,
+                     start: start,
+                     end: end,
+                     sameSense: true)
         }
         if let trimParameters {
             let trim = try trimSpec(trimParameters)
@@ -312,7 +332,9 @@ final class STEPCurveResolver {
             }
             let resolved = try resolveWire(curveID: try p.reference(at: 2), allowComposite: false)
             var points = resolved.points
-            if sense == "F" { points.reverse() }
+            if sense == "F" {
+                points.reverse()
+            }
             if let last = runs.last?.last {
                 guard simd_distance(last, points[0]) <= tolerances.connection else {
                     throw STEP.ParseError("Composite curve segment #\(segmentID) does not start where the previous one ends")
@@ -325,13 +347,18 @@ final class STEPCurveResolver {
             }
             runs.append(points)
             chordError = max(chordError, resolved.chordError)
-            if warning == nil { warning = resolved.warning }
+            if warning == nil {
+                warning = resolved.warning
+            }
         }
         return STEPResolvedCurve(kind: .composite, points: joined(runs), chordError: chordError, warning: warning)
     }
 
     /// Orients a composite run for an edge and pins its ends to the edge's vertices.
-    private func fit(_ run: STEPResolvedCurve, startVertexID: Int, endVertexID: Int, sameSense: Bool) throws -> STEPResolvedCurve {
+    private func fit(_ run: STEPResolvedCurve,
+                     startVertexID: Int,
+                     endVertexID: Int,
+                     sameSense: Bool) throws -> STEPResolvedCurve {
         var points = run.points
         if !sameSense {
             points.reverse()
@@ -379,7 +406,9 @@ final class STEPCurveResolver {
 
     // MARK: Conics
 
-    private func resolveConic(_ conic: STEPConicGeometry, trim: STEPTrimSpec?, ends: EdgeEnds) throws -> STEPResolvedCurve {
+    private func resolveConic(_ conic: STEPConicGeometry,
+                              trim: STEPTrimSpec?,
+                              ends: EdgeEnds) throws -> STEPResolvedCurve {
         let span = try arcSpan(conic: conic, trim: trim, ends: ends)
         var points: [SIMD3<Double>]
         let chordError: Double
@@ -415,7 +444,9 @@ final class STEPCurveResolver {
         var warning: String?
         if exceeded {
             warning = String(format: "Edge approximated with %ld segments; chord error %.3g mm exceeds the %.3g mm tolerance",
-                             points.count - 1, chordError, chordTolerance)
+                             points.count - 1,
+                             chordError,
+                             chordTolerance)
         }
         let kind: STEP.Edge.CurveKind
         switch (conic.isEllipse, span.isFull) {
@@ -500,7 +531,9 @@ final class STEPCurveResolver {
 
         let sameVertex = ends.startVertexID == ends.endVertexID
         if sameVertex || simd_distance(ends.start, ends.end) <= tolerance {
-            guard closed else { throw STEP.ParseError("Edge has coincident vertices on an open curve") }
+            guard closed else {
+                throw STEP.ParseError("Edge has coincident vertices on an open curve")
+            }
             if !sameVertex && !trimCoversDomain {
                 throw STEP.ParseError("Ambiguous edge: distinct vertices at the same point and nothing proves the whole closed curve")
             }
@@ -547,7 +580,9 @@ final class STEPCurveResolver {
 
     private struct Polyline {
         let points: [SIMD3<Double>]
-        var domain: ClosedRange<Double> { 0...Double(points.count - 1) }
+        var domain: ClosedRange<Double> {
+            0...Double(points.count - 1)
+        }
 
         func point(at s: Double) -> SIMD3<Double> {
             let clamped = min(max(s, 0), Double(points.count - 1))
@@ -560,7 +595,9 @@ final class STEPCurveResolver {
             var best = (t: 0.0, distance: Double.infinity)
             for index in 0..<(points.count - 1) {
                 let hit = STEPSegment.closest(to: target, points[index], points[index + 1])
-                if hit.distance < best.distance { best = (Double(index) + hit.u, hit.distance) }
+                if hit.distance < best.distance {
+                    best = (Double(index) + hit.u, hit.distance)
+                }
             }
             return best
         }
@@ -588,13 +625,16 @@ final class STEPCurveResolver {
         return Polyline(points: try ids.map { try cartesianPoint($0) })
     }
 
-    private func resolvePolyline(_ polyline: Polyline, trim: STEPTrimSpec?, ends: EdgeEnds) throws -> STEPResolvedCurve {
+    private func resolvePolyline(_ polyline: Polyline,
+                                 trim: STEPTrimSpec?,
+                                 ends: EdgeEnds) throws -> STEPResolvedCurve {
         let tolerance = boundedTolerance(polyline.points)
         let pieces = try boundedPieces(domain: polyline.domain,
                                        curveStart: polyline.points[0],
                                        curveEnd: polyline.points[polyline.points.count - 1],
                                        trim: trim,
-                                       trimCoversDomain: false, ends: ends,
+                                       trimCoversDomain: false,
+                                       ends: ends,
                                        tolerance: tolerance,
                                        project: { polyline.closest(to: $0) })
         let runs = pieces.map { piece -> [SIMD3<Double>] in
@@ -643,7 +683,9 @@ final class STEPCurveResolver {
     /// curve runs through its end control points. Quasi-uniform: clamped ends, evenly spaced
     /// interior knots. Uniform: evenly spaced knots all along, so the curve starts and ends away
     /// from its end control points.
-    private static func generatedKnots(_ kind: String, degree: Int, count: Int) throws -> (multiplicities: [Int], knots: [Double]) {
+    private static func generatedKnots(_ kind: String,
+                                       degree: Int,
+                                       count: Int) throws -> (multiplicities: [Int], knots: [Double]) {
         guard degree >= 1, count >= degree + 1 else {
             throw STEP.ParseError("B-spline of degree \(degree) needs at least \(degree + 1) control points, found \(count)")
         }
@@ -683,7 +725,9 @@ final class STEPCurveResolver {
 
             degree = try integer(base.parameters.argument(0))
             controlIDs = try base.parameters.references(at: 1)
-            guard let list = try withKnots.parameters.argument(0).list else { throw STEP.ParseError("Expected knot multiplicities") }
+            guard let list = try withKnots.parameters.argument(0).list else {
+                throw STEP.ParseError("Expected knot multiplicities")
+            }
             multiplicities = try list.map { try integer($0) }
             knots = try numbers(withKnots.parameters.argument(1))
 
@@ -737,11 +781,17 @@ final class STEPCurveResolver {
         if let p1 = trim?.first.parameter, let p2 = trim?.second.parameter {
             coversDomain = abs(abs(p2 - p1) - (domain.upperBound - domain.lowerBound)) <= 1e-6 * (domain.upperBound - domain.lowerBound)
         }
-        let pieces = try boundedPieces(domain: domain, curveStart: spline.point(at: domain.lowerBound),
+        let pieces = try boundedPieces(domain: domain,
+                                       curveStart: spline.point(at: domain.lowerBound),
                                        curveEnd: spline.point(at: domain.upperBound),
-                                       trim: trim, trimCoversDomain: coversDomain, ends: ends, tolerance: tolerance,
+                                       trim: trim,
+                                       trimCoversDomain: coversDomain,
+                                       ends: ends,
+                                       tolerance: tolerance,
                                        project: { target in
-                                           if projector == nil { projector = STEPBSplineProjector(spline) }
+                                           if projector == nil {
+                                               projector = STEPBSplineProjector(spline)
+                                           }
                                            return projector!.closest(to: target)
                                        })
         var runs: [[SIMD3<Double>]] = []
@@ -770,7 +820,9 @@ final class STEPCurveResolver {
         var warning: String?
         if limited || deviation > chordTolerance * (1 + 1e-9) {
             warning = String(format: "B-spline approximated with %ld points; probed chord error %.3g mm exceeds the %.3g mm tolerance",
-                             points.count, deviation, chordTolerance)
+                             points.count,
+                             deviation,
+                             chordTolerance)
         }
         return STEPResolvedCurve(kind: .bspline, points: points, chordError: deviation, warning: warning)
     }

@@ -21,27 +21,37 @@ public enum STEP {
         try STEPEdgeImporter.parse(data: data, importID: importID, options: options)
     }
 
-    public static func read(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options()) throws -> EdgeModel {
+    public static func read(contentsOf url: URL,
+                            importID: UUID = UUID(),
+                            options: Options = Options()) throws -> EdgeModel {
         try read(data: Data(contentsOf: url, options: .mappedIfSafe), importID: importID, options: options)
     }
 
     /// Edges plus the per-body triangle mesh. If the surfaces cannot be built the edges still
     /// load and `surfaces.diagnostics` says why.
-    public static func readGeometry(data: Data, importID: UUID = UUID(), options: Options = Options()) throws -> Geometry {
+    public static func readGeometry(data: Data,
+                                    importID: UUID = UUID(),
+                                    options: Options = Options()) throws -> Geometry {
         try STEPEdgeImporter.parseGeometry(data: data, importID: importID, options: options)
     }
 
-    public static func readGeometry(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options()) throws -> Geometry {
+    public static func readGeometry(contentsOf url: URL,
+                                    importID: UUID = UUID(),
+                                    options: Options = Options()) throws -> Geometry {
         try readGeometry(data: Data(contentsOf: url, options: .mappedIfSafe), importID: importID, options: options)
     }
 
     /// Edges plus the faces of every body: surface, sense and boundary loops, without triangles.
     /// A face whose surface SwiftSTEP cannot read is still listed, with `surface == nil`.
-    public static func readTopology(data: Data, importID: UUID = UUID(), options: Options = Options()) throws -> Topology {
+    public static func readTopology(data: Data,
+                                    importID: UUID = UUID(),
+                                    options: Options = Options()) throws -> Topology {
         try STEPEdgeImporter.parseTopology(data: data, importID: importID, options: options)
     }
 
-    public static func readTopology(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options()) throws -> Topology {
+    public static func readTopology(contentsOf url: URL,
+                                    importID: UUID = UUID(),
+                                    options: Options = Options()) throws -> Topology {
         try readTopology(data: Data(contentsOf: url, options: .mappedIfSafe), importID: importID, options: options)
     }
 
@@ -53,51 +63,71 @@ public enum STEP {
     /// per placement, with the placements (`NEXT_ASSEMBLY_USAGE_OCCURRENCE` or `MAPPED_ITEM`) already
     /// applied to its edges and triangles. This drops the file's header and diagnostics; call
     /// `readAssembly` when you need them. Pass `includeSurfaces: false` for edges only (faster).
-    public static func readBodies(data: Data, importID: UUID = UUID(), options: Options = Options(),
+    public static func readBodies(data: Data,
+                                  importID: UUID = UUID(),
+                                  options: Options = Options(),
                                   includeSurfaces: Bool = true) throws -> [Body] {
         try readAssembly(data: data, importID: importID, options: options, includeSurfaces: includeSurfaces).bodies
     }
 
-    public static func readBodies(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options(),
+    public static func readBodies(contentsOf url: URL,
+                                  importID: UUID = UUID(),
+                                  options: Options = Options(),
                                   includeSurfaces: Bool = true) throws -> [Body] {
         try readAssembly(contentsOf: url, importID: importID, options: options, includeSurfaces: includeSurfaces).bodies
     }
 
     /// `readBodies` plus everything else about the import: header, bounds, origin for the mesh
     /// positions, diagnostics and a `report`.
-    public static func readAssembly(data: Data, importID: UUID = UUID(), options: Options = Options(),
+    public static func readAssembly(data: Data,
+                                    importID: UUID = UUID(),
+                                    options: Options = Options(),
                                     includeSurfaces: Bool = true) throws -> Assembly {
         try STEPEdgeImporter.parseAssembly(data: data, importID: importID, options: options, includeSurfaces: includeSurfaces)
     }
 
-    public static func readAssembly(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options(),
+    public static func readAssembly(contentsOf url: URL,
+                                    importID: UUID = UUID(),
+                                    options: Options = Options(),
                                     includeSurfaces: Bool = true) throws -> Assembly {
-        try readAssembly(data: Data(contentsOf: url, options: .mappedIfSafe), importID: importID, options: options,
+        try readAssembly(data: Data(contentsOf: url, options: .mappedIfSafe),
+                         importID: importID,
+                         options: options,
                          includeSurfaces: includeSurfaces)
     }
 
     // MARK: Asynchronous (detached worker, cancellable)
 
-    public static func load(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options()) async throws -> EdgeModel {
+    public static func load(contentsOf url: URL,
+                            importID: UUID = UUID(),
+                            options: Options = Options()) async throws -> EdgeModel {
         try await STEPEdgeImporter.detached { try read(contentsOf: url, importID: importID, options: options) }
     }
 
-    public static func loadGeometry(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options()) async throws -> Geometry {
+    public static func loadGeometry(contentsOf url: URL,
+                                    importID: UUID = UUID(),
+                                    options: Options = Options()) async throws -> Geometry {
         try await STEPEdgeImporter.detached { try readGeometry(contentsOf: url, importID: importID, options: options) }
     }
 
-    public static func loadTopology(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options()) async throws -> Topology {
+    public static func loadTopology(contentsOf url: URL,
+                                    importID: UUID = UUID(),
+                                    options: Options = Options()) async throws -> Topology {
         try await STEPEdgeImporter.detached { try readTopology(contentsOf: url, importID: importID, options: options) }
     }
 
-    public static func loadBodies(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options(),
+    public static func loadBodies(contentsOf url: URL,
+                                  importID: UUID = UUID(),
+                                  options: Options = Options(),
                                   includeSurfaces: Bool = true) async throws -> [Body] {
         try await STEPEdgeImporter.detached {
             try readBodies(contentsOf: url, importID: importID, options: options, includeSurfaces: includeSurfaces)
         }
     }
 
-    public static func loadAssembly(contentsOf url: URL, importID: UUID = UUID(), options: Options = Options(),
+    public static func loadAssembly(contentsOf url: URL,
+                                    importID: UUID = UUID(),
+                                    options: Options = Options(),
                                     includeSurfaces: Bool = true) async throws -> Assembly {
         try await STEPEdgeImporter.detached {
             try readAssembly(contentsOf: url, importID: importID, options: options, includeSurfaces: includeSurfaces)

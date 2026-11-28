@@ -47,9 +47,14 @@ extension STEP {
         private var tableV: [Double] = []
         private var tablePoints: [SIMD3<Double>] = []
 
-        init(uDegree: Int, vDegree: Int, controlPoints: [[SIMD3<Double>]], weights: [[Double]]?,
-             uMultiplicities: [Int], uKnotValues: [Double],
-             vMultiplicities: [Int], vKnotValues: [Double]) throws {
+        init(uDegree: Int,
+             vDegree: Int,
+             controlPoints: [[SIMD3<Double>]],
+             weights: [[Double]]?,
+             uMultiplicities: [Int],
+             uKnotValues: [Double],
+             vMultiplicities: [Int],
+             vKnotValues: [Double]) throws {
             guard (1...Self.maximumDegree).contains(uDegree), (1...Self.maximumDegree).contains(vDegree) else {
                 throw STEP.ParseError("Unsupported B-spline surface degree \(uDegree) x \(vDegree)")
             }
@@ -68,10 +73,16 @@ extension STEP {
                     throw STEP.ParseError("B-spline surface weights must be positive and match the control points")
                 }
             }
-            let expandedU = try Self.expandKnots(degree: uDegree, count: uCount, multiplicities: uMultiplicities,
-                                                 values: uKnotValues, axis: "u")
-            let expandedV = try Self.expandKnots(degree: vDegree, count: vCount, multiplicities: vMultiplicities,
-                                                 values: vKnotValues, axis: "v")
+            let expandedU = try Self.expandKnots(degree: uDegree,
+                                                 count: uCount,
+                                                 multiplicities: uMultiplicities,
+                                                 values: uKnotValues,
+                                                 axis: "u")
+            let expandedV = try Self.expandKnots(degree: vDegree,
+                                                 count: vCount,
+                                                 multiplicities: vMultiplicities,
+                                                 values: vKnotValues,
+                                                 axis: "v")
 
             var flat: [SIMD4<Double>] = []
             flat.reserveCapacity(uCount * vCount)
@@ -80,7 +91,9 @@ extension STEP {
             for i in 0..<uCount {
                 for j in 0..<vCount {
                     let p = controlPoints[i][j]
-                    guard (0..<3).allSatisfy({ p[$0].isFinite }) else { throw STEP.ParseError("Nonfinite B-spline surface control point") }
+                    guard (0..<3).allSatisfy({ p[$0].isFinite }) else {
+                        throw STEP.ParseError("Nonfinite B-spline surface control point")
+                    }
                     let w = weights?[i][j] ?? 1
                     flat.append(SIMD4(p.x * w, p.y * w, p.z * w, w))
                     low = pointwiseMin(low, p)
@@ -88,7 +101,9 @@ extension STEP {
                 }
             }
             let diagonal = simd_distance(low, high)
-            guard diagonal.isFinite, diagonal > 0 else { throw STEP.ParseError("B-spline surface is degenerate") }
+            guard diagonal.isFinite, diagonal > 0 else {
+                throw STEP.ParseError("B-spline surface is degenerate")
+            }
 
             self.uDegree = uDegree
             self.vDegree = vDegree
@@ -123,7 +138,10 @@ extension STEP {
 
         // MARK: Knots
 
-        private static func expandKnots(degree: Int, count: Int, multiplicities: [Int], values: [Double],
+        private static func expandKnots(degree: Int,
+                                        count: Int,
+                                        multiplicities: [Int],
+                                        values: [Double],
                                         axis: String) throws -> [Double] {
             guard multiplicities.count == values.count, values.count >= 2 else {
                 throw STEP.ParseError("B-spline surface \(axis) knot and multiplicity lists disagree")
@@ -154,14 +172,23 @@ extension STEP {
         }
 
         /// Index k of the span [knots[k], knots[k+1]) holding `t`, never a zero-length one.
-        private static func span(_ knots: [Double], degree: Int, count: Int, at t: Double) -> Int {
+        private static func span(_ knots: [Double],
+                                 degree: Int,
+                                 count: Int,
+                                 at t: Double) -> Int {
             var low = degree
             var high = count - 1
             while low < high {
                 let middle = (low + high + 1) / 2
-                if knots[middle] <= t { low = middle } else { high = middle - 1 }
+                if knots[middle] <= t {
+                    low = middle
+                } else {
+                    high = middle - 1
+                }
             }
-            while low > degree && knots[low] == knots[low + 1] { low -= 1 }
+            while low > degree && knots[low] == knots[low + 1] {
+                low -= 1
+            }
             return low
         }
 
@@ -192,10 +219,20 @@ extension STEP {
                 uKnots.withUnsafeBufferPointer { uk in
                     vKnots.withUnsafeBufferPointer { vk in
                         controls.withUnsafeBufferPointer { control in
-                            STEPBasis.evaluate(degree: p, knots: uk, span: ku, at: uc, values: nu,
-                                               derivatives: wanted ? du : nil, work: base + 2 * (p + 1))
-                            STEPBasis.evaluate(degree: q, knots: vk, span: kv, at: vc, values: nv,
-                                               derivatives: wanted ? dv : nil, work: nv + 2 * (q + 1))
+                            STEPBasis.evaluate(degree: p,
+                                               knots: uk,
+                                               span: ku,
+                                               at: uc,
+                                               values: nu,
+                                               derivatives: wanted ? du : nil,
+                                               work: base + 2 * (p + 1))
+                            STEPBasis.evaluate(degree: q,
+                                               knots: vk,
+                                               span: kv,
+                                               at: vc,
+                                               values: nv,
+                                               derivatives: wanted ? dv : nil,
+                                               work: nv + 2 * (q + 1))
                             for a in 0...p {
                                 let row = (ku - p + a) * vCount + kv - q
                                 var along = SIMD4<Double>()
@@ -203,7 +240,9 @@ extension STEP {
                                 for b in 0...q {
                                     let point = control[row + b]
                                     along += nv[b] * point
-                                    if wanted { across += dv[b] * point }
+                                    if wanted {
+                                        across += dv[b] * point
+                                    }
                                 }
                                 result.point += nu[a] * along
                                 if wanted {
@@ -253,7 +292,9 @@ extension STEP {
                 let scale = simd_length(d.du) * simd_length(d.dv)
                 return scale > 0 && length > 1e-9 * scale ? cross / length : nil
             }
-            if let direct = unitNormal(u, v) { return direct }
+            if let direct = unitNormal(u, v) {
+                return direct
+            }
             let centreU = (uDomain.lowerBound + uDomain.upperBound) / 2
             let centreV = (vDomain.lowerBound + vDomain.upperBound) / 2
             return unitNormal(u + 1e-3 * (centreU - u), v + 1e-3 * (centreV - v)) ?? SIMD3(0, 0, 1)
@@ -282,7 +323,10 @@ extension STEP {
                 var bestSquared = Double.infinity
                 for (index, sample) in tablePoints.enumerated() {
                     let squared = simd_distance_squared(sample, target)
-                    if squared < bestSquared { best = index; bestSquared = squared }
+                    if squared < bestSquared {
+                        best = index
+                        bestSquared = squared
+                    }
                 }
                 u = tableU[best / tableV.count]
                 v = tableV[best % tableV.count]
@@ -303,7 +347,9 @@ extension STEP {
                 // A tiny ridge keeps the 2 x 2 system solvable where the surface is nearly singular.
                 let ridge = 1e-12 * (a + c)
                 let determinant = (a + ridge) * (c + ridge) - b * b
-                guard determinant.isFinite, determinant > 0 else { break }
+                guard determinant.isFinite, determinant > 0 else {
+                    break
+                }
                 let stepU = -((c + ridge) * gradientU - b * gradientV) / determinant
                 let stepV = -((a + ridge) * gradientV - b * gradientU) / determinant
 
@@ -325,7 +371,9 @@ extension STEP {
                     }
                     scale /= 2
                 }
-                if !moved { break }
+                if !moved {
+                    break
+                }
             }
             u = Self.snapped(u, to: uDomain)
             v = Self.snapped(v, to: vDomain)
@@ -333,7 +381,9 @@ extension STEP {
             if hint != nil {
                 // The neighbour's sheet did not reach the point: search from scratch.
                 let extent = tablePoints.reduce(0.0) { max($0, simd_distance($1, tablePoints[0])) }
-                if distance > 1e-7 * extent + 1e-9 { return parameters(of: target) }
+                if distance > 1e-7 * extent + 1e-9 {
+                    return parameters(of: target)
+                }
             }
             return (u, v, distance)
         }
@@ -344,7 +394,9 @@ extension STEP {
             if periodic {
                 let length = domain.upperBound - domain.lowerBound
                 var wrapped = domain.lowerBound + (value - domain.lowerBound).truncatingRemainder(dividingBy: length)
-                if wrapped < domain.lowerBound { wrapped += length }
+                if wrapped < domain.lowerBound {
+                    wrapped += length
+                }
                 return wrapped
             }
             return min(max(value, domain.lowerBound), domain.upperBound)
@@ -352,8 +404,12 @@ extension STEP {
 
         private static func snapped(_ value: Double, to domain: ClosedRange<Double>) -> Double {
             let slack = 1e-9 * (domain.upperBound - domain.lowerBound)
-            if abs(value - domain.lowerBound) < slack { return domain.lowerBound }
-            if abs(value - domain.upperBound) < slack { return domain.upperBound }
+            if abs(value - domain.lowerBound) < slack {
+                return domain.lowerBound
+            }
+            if abs(value - domain.upperBound) < slack {
+                return domain.upperBound
+            }
             return value
         }
 
@@ -363,7 +419,9 @@ extension STEP {
             var points: [SIMD3<Double>] = []
             points.reserveCapacity(tableU.count * tableV.count)
             for u in tableU {
-                for v in tableV { points.append(point(u: u, v: v)) }
+                for v in tableV {
+                    points.append(point(u: u, v: v))
+                }
             }
             tablePoints = points
         }
@@ -371,12 +429,16 @@ extension STEP {
         /// Four samples per knot span (fewer when there are very many spans), ends included.
         private static func sampleParameters(knots: [Double], degree: Int, count: Int) -> [Double] {
             var breaks = [knots[degree]]
-            for value in knots[degree...count] where value > breaks[breaks.count - 1] { breaks.append(value) }
+            for value in knots[degree...count] where value > breaks[breaks.count - 1] {
+                breaks.append(value)
+            }
             let spans = breaks.count - 1
             let perSpan = max(2, min(4, 48 / max(1, spans)))
             var result: [Double] = []
             for (low, high) in zip(breaks, breaks.dropFirst()) {
-                for step in 0..<perSpan { result.append(low + (high - low) * Double(step) / Double(perSpan)) }
+                for step in 0..<perSpan {
+                    result.append(low + (high - low) * Double(step) / Double(perSpan))
+                }
             }
             result.append(breaks[breaks.count - 1])
             return result
@@ -425,7 +487,9 @@ extension STEP {
                         start = end
                     }
                 }
-                if worst <= tolerance || pieces >= cap { return pieces }
+                if worst <= tolerance || pieces >= cap {
+                    return pieces
+                }
                 pieces = min(cap, pieces * 2)
             }
         }

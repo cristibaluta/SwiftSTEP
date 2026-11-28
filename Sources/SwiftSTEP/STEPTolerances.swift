@@ -29,7 +29,11 @@ struct STEPTolerances: Sendable, Equatable {
     init(chord: Double, declaredUncertainty: Double? = nil) {
         self.chord = chord
         let declared: Double?
-        if let value = declaredUncertainty, value.isFinite, value > 0 { declared = value } else { declared = nil }
+        if let value = declaredUncertainty, value.isFinite, value > 0 {
+            declared = value
+        } else {
+            declared = nil
+        }
         self.declaredUncertainty = declared
         if let declared {
             // Never finer than the default, never coarser than the sampling can resolve anyway.

@@ -10,7 +10,8 @@ import simd
 /// ASCII file become one body.
 public enum STL {
 
-    public static func readGeometry(data: Data, importID: UUID = UUID(),
+    public static func readGeometry(data: Data,
+                                    importID: UUID = UUID(),
                                     options: STEP.Options = STEP.Options(),
                                     stl: STL.Options = STL.Options()) throws -> STEP.Geometry {
         try Task.checkCancellation()
@@ -19,21 +20,26 @@ public enum STL {
         return try build(decoded, importID: importID, options: options, stl: stl)
     }
 
-    public static func readGeometry(contentsOf url: URL, importID: UUID = UUID(),
+    public static func readGeometry(contentsOf url: URL,
+                                    importID: UUID = UUID(),
                                     options: STEP.Options = STEP.Options(),
                                     stl: STL.Options = STL.Options()) throws -> STEP.Geometry {
-        try readGeometry(data: Data(contentsOf: url, options: .mappedIfSafe), importID: importID, options: options,
+        try readGeometry(data: Data(contentsOf: url, options: .mappedIfSafe),
+                         importID: importID,
+                         options: options,
                          stl: stl)
     }
 
-    public static func loadGeometry(contentsOf url: URL, importID: UUID = UUID(),
+    public static func loadGeometry(contentsOf url: URL,
+                                    importID: UUID = UUID(),
                                     options: STEP.Options = STEP.Options(),
                                     stl: STL.Options = STL.Options()) async throws -> STEP.Geometry {
         try await STEPEdgeImporter.detached { try readGeometry(contentsOf: url, importID: importID, options: options, stl: stl) }
     }
 
     /// The same mesh as a one-body `STEP.Assembly`, for consumers (like the demo) built on assemblies.
-    public static func loadAssembly(contentsOf url: URL, importID: UUID = UUID(),
+    public static func loadAssembly(contentsOf url: URL,
+                                    importID: UUID = UUID(),
                                     options: STEP.Options = STEP.Options(),
                                     stl: STL.Options = STL.Options()) async throws -> STEP.Assembly {
         let geometry = try await loadGeometry(contentsOf: url, importID: importID, options: options, stl: stl)
@@ -85,7 +91,8 @@ public enum STL {
         if ascii.vertices.isEmpty {
             if let declared, data.count < headerSize + recordSize * declared {
                 throw STEP.ParseError("Binary STL header declares \(declared) triangles but the data is "
-                                      + "\(data.count) bytes.", kind: .truncated)
+                                      + "\(data.count) bytes.",
+                                      kind: .truncated)
             }
             throw malformed("Not an STL file: no binary size match and no `vertex` lines.")
         }
@@ -100,7 +107,9 @@ public enum STL {
                 Double(Float(bitPattern: UInt32(littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self))))
             }
             for triangle in 0..<count {
-                if triangle % checkInterval == 0 { try Task.checkCancellation() }
+                if triangle % checkInterval == 0 {
+                    try Task.checkCancellation()
+                }
                 let base = headerSize + recordSize * triangle + 12   // skip the stored normal
                 for vertex in 0..<3 {
                     let o = base + 12 * vertex
@@ -133,41 +142,67 @@ public enum STL {
             func isBlank(_ b: UInt8) -> Bool { b == 32 || b == 9 || b == 10 || b == 13 }
 
             func hasKeyword(_ keyword: [UInt8], at start: Int, end: Int) -> Bool {
-                guard end - start >= keyword.count else { return false }
+                guard end - start >= keyword.count else {
+                    return false
+                }
                 for k in 0..<keyword.count {
                     var b = bytes[start + k]
-                    if b >= 65 && b <= 90 { b += 32 }
-                    if b != keyword[k] { return false }
+                    if b >= 65 && b <= 90 {
+                        b += 32
+                    }
+                    if b != keyword[k] {
+                        return false
+                    }
                 }
                 return end - start == keyword.count || isBlank(bytes[start + keyword.count])
             }
 
             func number(from position: inout Int, end: Int) throws -> Double {
-                while position < end, isBlank(bytes[position]) { position += 1 }
+                while position < end, isBlank(bytes[position]) {
+                    position += 1
+                }
                 let start = position
-                while position < end, !isBlank(bytes[position]) { position += 1 }
+                while position < end, !isBlank(bytes[position]) {
+                    position += 1
+                }
                 let length = position - start
-                guard length > 0, length < scratch.count else { throw malformed("Bad number in STL vertex line.") }
-                for k in 0..<length { scratch[k] = CChar(bitPattern: bytes[start + k]) }
+                guard length > 0, length < scratch.count else {
+                    throw malformed("Bad number in STL vertex line.")
+                }
+                for k in 0..<length {
+                    scratch[k] = CChar(bitPattern: bytes[start + k])
+                }
                 scratch[length] = 0
                 let value: Double? = scratch.withUnsafeBufferPointer { buffer in
                     var stop: UnsafeMutablePointer<CChar>? = nil
                     let result = strtod(buffer.baseAddress!, &stop)
-                    guard let stop, stop - UnsafeMutablePointer(mutating: buffer.baseAddress!) == length else { return nil }
+                    guard let stop, stop - UnsafeMutablePointer(mutating: buffer.baseAddress!) == length else {
+                        return nil
+                    }
                     return result
                 }
-                guard let value, value.isFinite else { throw malformed("Bad or non-finite number in STL vertex line.") }
+                guard let value, value.isFinite else {
+                    throw malformed("Bad or non-finite number in STL vertex line.")
+                }
                 return value
             }
 
             while i < n {
                 lines += 1
-                if lines % checkInterval == 0 { try Task.checkCancellation() }
-                while i < n, isBlank(bytes[i]) { i += 1 }
+                if lines % checkInterval == 0 {
+                    try Task.checkCancellation()
+                }
+                while i < n, isBlank(bytes[i]) {
+                    i += 1
+                }
                 let start = i
-                while i < n, bytes[i] != 10, bytes[i] != 13 { i += 1 }
+                while i < n, bytes[i] != 10, bytes[i] != 13 {
+                    i += 1
+                }
                 let end = i
-                guard end > start else { continue }
+                guard end > start else {
+                    continue
+                }
                 if hasKeyword(vertexKeyword, at: start, end: end) {
                     var position = start + vertexKeyword.count
                     let x = try number(from: &position, end: end)
@@ -180,7 +215,9 @@ public enum STL {
                 } else if name == nil, hasKeyword(solidKeyword, at: start, end: end) {
                     let text = String(decoding: UnsafeBufferPointer(rebasing: bytes[(start + solidKeyword.count)..<end]),
                                       as: UTF8.self).trimmingCharacters(in: .whitespaces)
-                    if !text.isEmpty { name = text }
+                    if !text.isEmpty {
+                        name = text
+                    }
                 }
             }
         }
@@ -192,7 +229,9 @@ public enum STL {
 
     // MARK: - Building the result
 
-    private static func build(_ decoded: Decoded, importID: UUID, options: STEP.Options,
+    private static func build(_ decoded: Decoded,
+                              importID: UUID,
+                              options: STEP.Options,
                               stl: STL.Options) throws -> STEP.Geometry {
         let scale = options.assumedUnitScaleToMM ?? 1
         guard scale.isFinite, scale > 0 else {
@@ -203,7 +242,9 @@ public enum STL {
 
         // Bounding box of everything, to scale the "zero area" threshold.
         var all = STEP.Bounds(min: source.first ?? .zero, max: source.first ?? .zero)
-        for point in source { all.include(point * scale) }
+        for point in source {
+            all.include(point * scale)
+        }
         let diagonal = simd_length(all.size)
         let epsilon = 1e-12 * diagonal * diagonal
 
@@ -212,24 +253,37 @@ public enum STL {
         var bounds: STEP.Bounds?
         var dropped = 0
         for t in 0..<total {
-            if t % checkInterval == 0 { try Task.checkCancellation() }
+            if t % checkInterval == 0 {
+                try Task.checkCancellation()
+            }
             let a = source[3 * t] * scale, b = source[3 * t + 1] * scale, c = source[3 * t + 2] * scale
-            if simd_length(simd_cross(b - a, c - a)) <= epsilon { dropped += 1; continue }
+            if simd_length(simd_cross(b - a, c - a)) <= epsilon {
+                dropped += 1
+                continue
+            }
             kept.append(contentsOf: [a, b, c])
             for point in [a, b, c] {
-                if bounds == nil { bounds = STEP.Bounds(min: point, max: point) } else { bounds!.include(point) }
+                if bounds == nil {
+                    bounds = STEP.Bounds(min: point, max: point)
+                } else {
+                    bounds!.include(point)
+                }
             }
         }
-        guard let bounds else { throw malformed("STL contains no usable triangles.") }
+        guard let bounds else {
+            throw malformed("STL contains no usable triangles.")
+        }
 
         let origin = bounds.workpieceOrigin
         let id = STEP.BodyID(representationID: 0, entityID: 0)
         let wantEdges = stl.featureAngleDegrees != nil
         var analysis: STLAnalysis?
         if wantEdges || stl.smoothShading {
-            analysis = try STLFeatureEdges.analyze(kept, angleDegrees: stl.featureAngleDegrees ?? 30,
+            analysis = try STLFeatureEdges.analyze(kept,
+                                                   angleDegrees: stl.featureAngleDegrees ?? 30,
                                                    diagonal: simd_length(bounds.size),
-                                                   wantEdges: wantEdges, wantSmooth: stl.smoothShading)
+                                                   wantEdges: wantEdges,
+                                                   wantSmooth: stl.smoothShading)
         }
 
         var mesh = STEP.BodyMesh(id: id)
@@ -254,30 +308,46 @@ public enum STL {
 
         var notes: [STEP.Diagnostic] = []
         if dropped > 0 {
-            notes.append(STEP.Diagnostic(entityID: nil, message: "Dropped \(dropped) zero-area triangle(s).",
-                                         severity: .info, code: "degenerate-triangles"))
+            notes.append(STEP.Diagnostic(entityID: nil,
+                                         message: "Dropped \(dropped) zero-area triangle(s).",
+                                         severity: .info,
+                                         code: "degenerate-triangles"))
         }
         if let analysis, analysis.nonManifoldEdgeCount > 0 {
             notes.append(STEP.Diagnostic(entityID: nil,
                                          message: "\(analysis.nonManifoldEdgeCount) edge(s) are shared by more than two triangles.",
-                                         severity: .warning, code: "stl-non-manifold"))
+                                         severity: .warning,
+                                         code: "stl-non-manifold"))
         }
         if !wantEdges {
-            notes.append(STEP.Diagnostic(entityID: nil, message: "STL has no edges; showing the shaded mesh only.",
-                                         severity: .info, code: "stl-no-edges"))
+            notes.append(STEP.Diagnostic(entityID: nil,
+                                         message: "STL has no edges; showing the shaded mesh only.",
+                                         severity: .info,
+                                         code: "stl-no-edges"))
         }
 
         var edgeList: [STEP.Edge] = []
         for (index, line) in (analysis?.polylines ?? []).enumerated() {
             edgeList.append(STEP.Edge(id: STEP.EdgeID(importID: importID, bodyID: id, entityID: index),
-                                      kind: .polyline, points: line, startVertexID: nil, endVertexID: nil,
+                                      kind: .polyline,
+                                      points: line,
+                                      startVertexID: nil,
+                                      endVertexID: nil,
                                       adjacentFaceIDs: []))
         }
 
-        let info = STEP.BodyInfo(id: id, contextID: 0, unitScaleToMM: scale, unitsAssumed: true,
-                                 bounds: bounds, name: decoded.name)
-        let edges = STEP.EdgeModel(importID: importID, edges: edgeList, bodies: [info], bounds: bounds,
-                                   diagnostics: notes, reachableEdgeCount: edgeList.count)
+        let info = STEP.BodyInfo(id: id,
+                                 contextID: 0,
+                                 unitScaleToMM: scale,
+                                 unitsAssumed: true,
+                                 bounds: bounds,
+                                 name: decoded.name)
+        let edges = STEP.EdgeModel(importID: importID,
+                                   edges: edgeList,
+                                   bodies: [info],
+                                   bounds: bounds,
+                                   diagnostics: notes,
+                                   reachableEdgeCount: edgeList.count)
         var surfaces = STEP.SurfaceModel(origin: origin)
         surfaces.bodies = [mesh]
         return STEP.Geometry(edges: edges, surfaces: surfaces)

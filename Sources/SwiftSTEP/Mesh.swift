@@ -14,7 +14,10 @@ extension STEP {
         /// Triangle numbers (index `3 * n ..< 3 * n + 3` in `indices`) that belong to this face.
         public let triangles: Range<Int>
 
-        public init(faceID: Int, surface: Surface, sameSense: Bool, triangles: Range<Int>) {
+        public init(faceID: Int,
+                    surface: Surface,
+                    sameSense: Bool,
+                    triangles: Range<Int>) {
             self.faceID = faceID
             self.surface = surface
             self.sameSense = sameSense
@@ -68,7 +71,9 @@ extension STEP {
         public func occluderTriangles(offset: SIMD3<Float> = .zero) -> [SIMD3<Float>] {
             var result: [SIMD3<Float>] = []
             result.reserveCapacity(indices.count)
-            for index in indices { result.append(positions[Int(index)] + offset) }
+            for index in indices {
+                result.append(positions[Int(index)] + offset)
+            }
             return result
         }
     }

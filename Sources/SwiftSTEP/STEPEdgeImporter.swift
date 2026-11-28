@@ -7,7 +7,9 @@ enum STEPEdgeImporter {
         try STEPFile(data: try STEPGzip.inflateIfGzip(data), maximumEntityCount: options.maximumEntityCount)
     }
 
-    static func parse(data: Data, importID: UUID = UUID(), options: STEP.Options = STEP.Options()) throws -> STEP.EdgeModel {
+    static func parse(data: Data,
+                      importID: UUID = UUID(),
+                      options: STEP.Options = STEP.Options()) throws -> STEP.EdgeModel {
         try Task.checkCancellation()
         let file = try openFile(data, options)
         return try STEPEdgeExtractor(file: file, importID: importID, options: options).extract()
@@ -15,7 +17,9 @@ enum STEPEdgeImporter {
 
     /// Edges plus the surface mesh that lets a viewer draw hidden edges dotted. Parses the file
     /// once and shares it between both stages. Synchronous: call it from a background task.
-    static func parseGeometry(data: Data, importID: UUID = UUID(), options: STEP.Options = STEP.Options()) throws -> STEP.Geometry {
+    static func parseGeometry(data: Data,
+                              importID: UUID = UUID(),
+                              options: STEP.Options = STEP.Options()) throws -> STEP.Geometry {
         try Task.checkCancellation()
         let file = try openFile(data, options)
         let edges = try STEPEdgeExtractor(file: file, importID: importID, options: options).extract()
@@ -26,8 +30,10 @@ enum STEPEdgeImporter {
             surfaces = try STEPTessellator(file: file, model: edges, options: options).tessellate()
         } catch let error as STEP.ParseError {
             var unavailable = STEP.SurfaceModel()
-            unavailable.diagnostics = [STEP.Diagnostic(entityID: nil, message: "Surfaces unavailable: \(error.description)",
-                                                      severity: .warning, code: "surfaces-unavailable")]
+            unavailable.diagnostics = [STEP.Diagnostic(entityID: nil,
+                                                       message: "Surfaces unavailable: \(error.description)",
+                                                       severity: .warning,
+                                                       code: "surfaces-unavailable")]
             surfaces = unavailable
         }
         return STEP.Geometry(edges: edges, surfaces: surfaces)
@@ -35,7 +41,9 @@ enum STEPEdgeImporter {
 
     /// Edges plus the faces of every body (surface and boundary loops, no triangles). Parses the
     /// file once and shares it between both stages. Synchronous: call it from a background task.
-    static func parseTopology(data: Data, importID: UUID = UUID(), options: STEP.Options = STEP.Options()) throws -> STEP.Topology {
+    static func parseTopology(data: Data,
+                              importID: UUID = UUID(),
+                              options: STEP.Options = STEP.Options()) throws -> STEP.Topology {
         try Task.checkCancellation()
         let file = try openFile(data, options)
         let edges = try STEPEdgeExtractor(file: file, importID: importID, options: options).extract()
@@ -45,7 +53,9 @@ enum STEPEdgeImporter {
     /// Every body placed in assembly coordinates. Parses the file once; each distinct part is read (and
     /// tessellated, when `includeSurfaces`) once and then copied through its placements.
     /// Synchronous: call it from a background task.
-    static func parseAssembly(data: Data, importID: UUID = UUID(), options: STEP.Options = STEP.Options(),
+    static func parseAssembly(data: Data,
+                              importID: UUID = UUID(),
+                              options: STEP.Options = STEP.Options(),
                               includeSurfaces: Bool = true) throws -> STEP.Assembly {
         try Task.checkCancellation()
         // TODO: this needs ios16, we should support lower
@@ -55,8 +65,9 @@ enum STEPEdgeImporter {
             let start = clock.now
             defer {
                 let d = start.duration(to: clock.now)
-                timings.append(STEP.StageTiming(name: name, seconds: Double(d.components.seconds)
-                                                + Double(d.components.attoseconds) / 1e18))
+                timings.append(STEP.StageTiming(name: name,
+                                                seconds: Double(d.components.seconds)
+                                    + Double(d.components.attoseconds) / 1e18))
             }
             return try work()
         }
@@ -72,8 +83,10 @@ enum STEPEdgeImporter {
                     return try STEPTessellator(file: file, model: edges, options: options).tessellate()
                 } catch let error as STEP.ParseError {
                     var unavailable = STEP.SurfaceModel()
-                    unavailable.diagnostics = [STEP.Diagnostic(entityID: nil, message: "Surfaces unavailable: \(error.description)",
-                                                              severity: .warning, code: "surfaces-unavailable")]
+                    unavailable.diagnostics = [STEP.Diagnostic(entityID: nil,
+                                                               message: "Surfaces unavailable: \(error.description)",
+                                                               severity: .warning,
+                                                               code: "surfaces-unavailable")]
                     return unavailable
                 }
             }

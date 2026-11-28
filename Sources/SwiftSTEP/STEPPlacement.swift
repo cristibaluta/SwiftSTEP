@@ -47,7 +47,10 @@ struct STEPPlacement {
     }
 
     /// The matrix whose columns are the frame's axes (times `scale`) and its origin.
-    static func matrix(origin: SIMD3<Double>, x: SIMD3<Double>, y: SIMD3<Double>, z: SIMD3<Double>,
+    static func matrix(origin: SIMD3<Double>,
+                       x: SIMD3<Double>,
+                       y: SIMD3<Double>,
+                       z: SIMD3<Double>,
                        scale: Double = 1) -> simd_double4x4 {
         simd_double4x4(columns: (SIMD4<Double>(x * scale, 0), SIMD4<Double>(y * scale, 0),
                                  SIMD4<Double>(z * scale, 0), SIMD4<Double>(origin, 1)))
