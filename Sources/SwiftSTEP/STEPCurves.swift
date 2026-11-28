@@ -108,9 +108,11 @@ enum STEPAdaptiveSampler {
         var deviation = 0.0
         var limited = false
         var previous = output[0]
+
         for index in 1..<parameters.count {
             let end = point(parameters[index])
             var stack = [Piece(ta: parameters[index - 1], pa: previous, tb: parameters[index], pb: end, depth: 0)]
+
             while let piece = stack.popLast() {
                 let width = piece.tb - piece.ta
                 var worst = 0.0
