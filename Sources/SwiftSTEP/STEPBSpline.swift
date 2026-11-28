@@ -208,6 +208,7 @@ struct STEPBSplineProjector {
         var d = a + ratio * (b - a)
         var fc = squaredDistance(c)
         var fd = squaredDistance(d)
+
         for _ in 0..<60 {
             if fc < fd {
                 b = d
@@ -225,7 +226,9 @@ struct STEPBSplineProjector {
         }
         let refined = (a + b) / 2
         let refinedSquared = squaredDistance(refined)
-        return refinedSquared < bestSquared ? (refined, refinedSquared.squareRoot())
-                                            : (samples[best].t, bestSquared.squareRoot())
+
+        return refinedSquared < bestSquared
+            ? (refined, refinedSquared.squareRoot())
+            : (samples[best].t, bestSquared.squareRoot())
     }
 }

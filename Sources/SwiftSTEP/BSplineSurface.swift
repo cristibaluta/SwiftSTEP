@@ -55,18 +55,23 @@ extension STEP {
              uKnotValues: [Double],
              vMultiplicities: [Int],
              vKnotValues: [Double]) throws {
+
             guard (1...Self.maximumDegree).contains(uDegree), (1...Self.maximumDegree).contains(vDegree) else {
                 throw STEP.ParseError("Unsupported B-spline surface degree \(uDegree) x \(vDegree)")
             }
             let uCount = controlPoints.count
-            guard uCount >= uDegree + 1, let vCount = controlPoints.first?.count, vCount >= vDegree + 1,
-                  controlPoints.allSatisfy({ $0.count == vCount }) else {
+
+            guard uCount >= uDegree + 1,
+                    let vCount = controlPoints.first?.count, vCount >= vDegree + 1,
+                    controlPoints.allSatisfy({ $0.count == vCount }) else {
                 throw STEP.ParseError("B-spline surface needs a rectangular net of at least \(uDegree + 1) x \(vDegree + 1) control points")
             }
+
             guard uCount <= Self.maximumControlPoints, vCount <= Self.maximumControlPoints,
                   uCount * vCount <= Self.maximumControlPoints else {
                 throw STEP.ParseError("B-spline surface has too many control points")
             }
+
             if let weights {
                 guard weights.count == uCount,
                       weights.allSatisfy({ row in row.count == vCount && row.allSatisfy { $0.isFinite && $0 > 0 } }) else {
@@ -78,6 +83,7 @@ extension STEP {
                                                  multiplicities: uMultiplicities,
                                                  values: uKnotValues,
                                                  axis: "u")
+
             let expandedV = try Self.expandKnots(degree: vDegree,
                                                  count: vCount,
                                                  multiplicities: vMultiplicities,
@@ -88,6 +94,7 @@ extension STEP {
             flat.reserveCapacity(uCount * vCount)
             var low = SIMD3<Double>(repeating: .infinity)
             var high = SIMD3<Double>(repeating: -.infinity)
+
             for i in 0..<uCount {
                 for j in 0..<vCount {
                     let p = controlPoints[i][j]
@@ -101,6 +108,7 @@ extension STEP {
                 }
             }
             let diagonal = simd_distance(low, high)
+
             guard diagonal.isFinite, diagonal > 0 else {
                 throw STEP.ParseError("B-spline surface is degenerate")
             }
@@ -133,6 +141,7 @@ extension STEP {
             }
             moved.size = size * placement.scale
             moved.buildTable()
+
             return moved
         }
 
@@ -143,11 +152,13 @@ extension STEP {
                                         multiplicities: [Int],
                                         values: [Double],
                                         axis: String) throws -> [Double] {
+
             guard multiplicities.count == values.count, values.count >= 2 else {
                 throw STEP.ParseError("B-spline surface \(axis) knot and multiplicity lists disagree")
             }
             var expanded: [Double] = []
             expanded.reserveCapacity(count + degree + 1)
+
             for (index, value) in values.enumerated() {
                 guard value.isFinite, index == 0 || value > values[index - 1] else {
                     throw STEP.ParseError("B-spline surface \(axis) knots must be finite and strictly increasing")
@@ -178,6 +189,7 @@ extension STEP {
                                  at t: Double) -> Int {
             var low = degree
             var high = count - 1
+
             while low < high {
                 let middle = (low + high + 1) / 2
                 if knots[middle] <= t {
@@ -209,6 +221,7 @@ extension STEP {
             let p = uDegree
             let q = vDegree
             let uScratch = STEPBasis.scratchCount(degree: p)
+
             return withUnsafeTemporaryAllocation(of: Double.self, capacity: uScratch + STEPBasis.scratchCount(degree: q)) { scratch in
                 let base = scratch.baseAddress!
                 let nu = base
@@ -216,9 +229,11 @@ extension STEP {
                 let nv = base + uScratch
                 let dv = nv + (q + 1)
                 var result = Homogeneous()
+
                 uKnots.withUnsafeBufferPointer { uk in
                     vKnots.withUnsafeBufferPointer { vk in
                         controls.withUnsafeBufferPointer { control in
+
                             STEPBasis.evaluate(degree: p,
                                                knots: uk,
                                                span: ku,
@@ -226,6 +241,7 @@ extension STEP {
                                                values: nu,
                                                derivatives: wanted ? du : nil,
                                                work: base + 2 * (p + 1))
+
                             STEPBasis.evaluate(degree: q,
                                                knots: vk,
                                                span: kv,
@@ -233,10 +249,12 @@ extension STEP {
                                                values: nv,
                                                derivatives: wanted ? dv : nil,
                                                work: nv + 2 * (q + 1))
+
                             for a in 0...p {
                                 let row = (ku - p + a) * vCount + kv - q
                                 var along = SIMD4<Double>()
                                 var across = SIMD4<Double>()
+
                                 for b in 0...q {
                                     let point = control[row + b]
                                     along += nv[b] * point
@@ -245,6 +263,7 @@ extension STEP {
                                     }
                                 }
                                 result.point += nu[a] * along
+
                                 if wanted {
                                     result.du += du[a] * along
                                     result.dv += nu[a] * across
@@ -272,6 +291,7 @@ extension STEP {
             let point = SIMD3(e.point.x, e.point.y, e.point.z) / w
             let du = (SIMD3(e.du.x, e.du.y, e.du.z) - point * e.du.w) / w
             let dv = (SIMD3(e.dv.x, e.dv.y, e.dv.z) - point * e.dv.w) / w
+
             return (point, du, dv)
         }
 
@@ -297,6 +317,7 @@ extension STEP {
             }
             let centreU = (uDomain.lowerBound + uDomain.upperBound) / 2
             let centreV = (vDomain.lowerBound + vDomain.upperBound) / 2
+
             return unitNormal(u + 1e-3 * (centreU - u), v + 1e-3 * (centreV - v)) ?? SIMD3(0, 0, 1)
         }
 
@@ -315,6 +336,7 @@ extension STEP {
             -> (u: Double, v: Double, distance: Double) {
             var u: Double
             var v: Double
+
             if let hint {
                 u = hint.u
                 v = hint.v
@@ -331,6 +353,7 @@ extension STEP {
                 u = tableU[best / tableV.count]
                 v = tableV[best % tableV.count]
             }
+
             var current = simd_distance_squared(point(u: u, v: v), target)
             let uLength = uDomain.upperBound - uDomain.lowerBound
             let vLength = vDomain.upperBound - vDomain.lowerBound
@@ -347,6 +370,7 @@ extension STEP {
                 // A tiny ridge keeps the 2 x 2 system solvable where the surface is nearly singular.
                 let ridge = 1e-12 * (a + c)
                 let determinant = (a + ridge) * (c + ridge) - b * b
+
                 guard determinant.isFinite, determinant > 0 else {
                     break
                 }
@@ -355,6 +379,7 @@ extension STEP {
 
                 var scale = 1.0
                 var moved = false
+
                 for _ in 0..<12 {
                     // A direction that closes on itself wraps round its seam instead of stopping at the
                     // domain end: a seam point can belong at either end, and the search may start at
@@ -362,6 +387,7 @@ extension STEP {
                     let nextU = Self.advance(u + scale * stepU, in: uDomain, periodic: closedU)
                     let nextV = Self.advance(v + scale * stepV, in: vDomain, periodic: closedV)
                     let squared = simd_distance_squared(point(u: nextU, v: nextV), target)
+
                     if squared <= current {
                         moved = abs(nextU - u) > 1e-14 * uLength || abs(nextV - v) > 1e-14 * vLength
                         u = nextU
@@ -378,6 +404,7 @@ extension STEP {
             u = Self.snapped(u, to: uDomain)
             v = Self.snapped(v, to: vDomain)
             let distance = simd_distance(point(u: u, v: v), target)
+
             if hint != nil {
                 // The neighbour's sheet did not reach the point: search from scratch.
                 let extent = tablePoints.reduce(0.0) { max($0, simd_distance($1, tablePoints[0])) }
@@ -418,6 +445,7 @@ extension STEP {
             tableV = Self.sampleParameters(knots: vKnots, degree: vDegree, count: vCount)
             var points: [SIMD3<Double>] = []
             points.reserveCapacity(tableU.count * tableV.count)
+
             for u in tableU {
                 for v in tableV {
                     points.append(point(u: u, v: v))
@@ -435,12 +463,14 @@ extension STEP {
             let spans = breaks.count - 1
             let perSpan = max(2, min(4, 48 / max(1, spans)))
             var result: [Double] = []
+
             for (low, high) in zip(breaks, breaks.dropFirst()) {
                 for step in 0..<perSpan {
                     result.append(low + (high - low) * Double(step) / Double(perSpan))
                 }
             }
             result.append(breaks[breaks.count - 1])
+
             return result
         }
 
@@ -471,12 +501,15 @@ extension STEP {
             }
             var pieces = min(cap, max(1, spans) * degree)
             let lines = 9
+
             while true {
                 var worst = 0.0
+
                 for line in 0..<lines {
                     let fixed = other.lowerBound + (other.upperBound - other.lowerBound) * Double(line) / Double(lines - 1)
                     func at(_ t: Double) -> SIMD3<Double> { alongU ? point(u: t, v: fixed) : point(u: fixed, v: t) }
                     var start = at(domain.lowerBound)
+
                     for piece in 0..<pieces {
                         let t0 = domain.lowerBound + length * Double(piece) / Double(pieces)
                         let t1 = domain.lowerBound + length * Double(piece + 1) / Double(pieces)
@@ -501,6 +534,7 @@ extension STEP {
         private mutating func findLimitation() -> String? {
             let probes = 9
             let coincident = 1e-6 * size
+
             func sides(_ fixedU: Bool, _ bound: Double) -> [SIMD3<Double>] {
                 (0..<probes).map { index in
                     let fraction = Double(index) / Double(probes - 1)
@@ -509,10 +543,12 @@ extension STEP {
                         : point(u: uDomain.lowerBound + (uDomain.upperBound - uDomain.lowerBound) * fraction, v: bound)
                 }
             }
+
             let uLow = sides(true, uDomain.lowerBound)
             let uHigh = sides(true, uDomain.upperBound)
             let vLow = sides(false, vDomain.lowerBound)
             let vHigh = sides(false, vDomain.upperBound)
+
             for side in [uLow, uHigh, vLow, vHigh] {
                 if side.allSatisfy({ simd_distance($0, side[0]) <= coincident }) {
                     return "has a side collapsed to a point"
@@ -520,6 +556,7 @@ extension STEP {
             }
             closedU = zip(uLow, uHigh).allSatisfy { simd_distance($0, $1) <= coincident }
             closedV = zip(vLow, vHigh).allSatisfy { simd_distance($0, $1) <= coincident }
+            
             return nil
         }
     }

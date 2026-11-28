@@ -373,6 +373,7 @@ extension STEP.Geometry {
             // Group faces that fail for the same reason on the same kind of surface.
             var groups: [String: [STEP.FaceFailure]] = [:]
             var order: [String] = []
+            
             for failure in failures {
                 let key = "\(failure.surfaceType ?? "-")|\(normalized(failure.reason))"
                 if groups[key] == nil {
@@ -380,18 +381,21 @@ extension STEP.Geometry {
                 }
                 groups[key, default: []].append(failure)
             }
+
             for key in order {
                 let group = groups[key]!
                 let first = group[0]
                 let ids = group.compactMap { $0.faceID }.prefix(8).map { "#\($0)" }.joined(separator: ", ")
                 let more = group.count > 8 ? ", …" : ""
                 let kind = first.surfaceType.map { " on \($0)" } ?? ""
+
                 if first.faceID == nil {
                     lines.append("    body unusable: \(first.reason)")
                 } else {
                     lines.append("    \(group.count) face\(group.count == 1 ? "" : "s")\(kind): \(first.reason)")
                     lines.append("      faces \(ids)\(more)")
                 }
+
                 if let hint = hint(for: first.reason, surfaceType: first.surfaceType) {
                     lines.append("      → \(hint)")
                 }

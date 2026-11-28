@@ -53,7 +53,9 @@ extension STEP {
         /// A label for lists: the occurrence path and body name, e.g. `Gearbox / Shaft / Die`.
         public var displayName: String {
             let parts = path + (name.map { [$0] } ?? [])
-            return parts.isEmpty ? "Body #\(id.entityID)" : parts.joined(separator: " / ")
+            return parts.isEmpty
+                ? "Body #\(id.entityID)"
+                : parts.joined(separator: " / ")
         }
     }
 
@@ -121,14 +123,19 @@ extension STEP {
             var lines = ["Bodies: \(bodies.count) (\(parts) distinct part\(parts == 1 ? "" : "s"), "
                          + "\(placementCount) placement\(placementCount == 1 ? "" : "s")), "
                          + "\(edgeCount) edges, \(triangleCount) triangles"]
-            for note in diagnostics where note.code.hasPrefix("assembly-") || note.code.hasPrefix("instance-")
-                || note.code == "slow-face" || note.code == "face-collapsed" {
+
+            for note in diagnostics where note.code.hasPrefix("assembly-") ||
+                note.code.hasPrefix("instance-") ||
+                note.code == "slow-face" ||
+                note.code == "face-collapsed" {
                 lines.append("  note \(note.code): \(note.message)")
             }
+
             if let prototype {
                 lines.append("Parts before placement:")
                 lines.append(prototype.report)
             }
+
             return lines.joined(separator: "\n")
         }
     }
@@ -204,6 +211,7 @@ extension STEP.Assembly {
 
         for instance in resolution.instances {
             try Task.checkCancellation()
+
             guard let info = infoByBody[instance.prototype] else {
                 continue
             }
@@ -224,6 +232,7 @@ extension STEP.Assembly {
                 : source.map { $0.placed(by: placement, body: id) }
 
             var own: STEP.Bounds?
+
             for edge in moved {
                 for point in edge.points {
                     if own == nil {
@@ -233,6 +242,7 @@ extension STEP.Assembly {
                     }
                 }
             }
+
             if let own {
                 if bounds == nil {
                     bounds = own
@@ -241,6 +251,7 @@ extension STEP.Assembly {
                     bounds?.include(own.max)
                 }
             }
+
             placed.append(Placed(id: id,
                                  prototype: instance.prototype,
                                  info: STEP.BodyInfo(id: id,
@@ -265,19 +276,23 @@ extension STEP.Assembly {
         var overBudget = 0
         var bodies: [STEP.Body] = []
         bodies.reserveCapacity(placed.count)
+
         for item in placed {
             try Task.checkCancellation()
             var mesh: STEP.BodyMesh?
+
             if let prototypeMesh = meshByBody[item.prototype] {
                 if prototypeMesh.triangleCount <= budget {
                     budget -= prototypeMesh.triangleCount
                     let unchanged = item.placement.isIdentity && item.id == item.prototype && origin == oldOrigin
-                    mesh = unchanged ? prototypeMesh
+                    mesh = unchanged
+                        ? prototypeMesh
                         : prototypeMesh.placed(by: item.placement, as: item.id, from: oldOrigin, to: origin)
                 } else {
                     overBudget += 1
                 }
             }
+
             bodies.append(STEP.Body(id: item.id,
                                     info: item.info,
                                     transform: item.placement.matrix,
@@ -293,6 +308,7 @@ extension STEP.Assembly {
         }
         assembly.bodies = bodies
         assembly.diagnostics = diagnostics
+
         return assembly
     }
 }
@@ -302,22 +318,33 @@ extension STEP.Assembly {
 extension STEP.Edge {
     /// The edge after `placement`, as an edge of body `body`.
     func placed(by placement: STEPPlacement, body: STEP.BodyID) -> STEP.Edge {
+
         let scale = placement.scale
         let movedCurve: Curve
+
         switch curve {
             case .line:
                 movedCurve = .line
+
             case .circle(let frame, let radius, let startAngle, let sweep):
-                movedCurve = .circle(frame: placement.frame(frame), radius: radius * scale, startAngle: startAngle, sweep: sweep)
+
+                movedCurve = .circle(frame: placement.frame(frame),
+                                     radius: radius * scale,
+                                     startAngle: startAngle,
+                                     sweep: sweep)
+
             case .ellipse(let frame, let semiAxisX, let semiAxisY, let startAngle, let sweep):
+
                 movedCurve = .ellipse(frame: placement.frame(frame),
                                       semiAxisX: semiAxisX * scale,
                                       semiAxisY: semiAxisY * scale,
                                       startAngle: startAngle,
                                       sweep: sweep)
+
             case .other:
                 movedCurve = .other
         }
+
         return STEP.Edge(id: STEP.EdgeID(importID: id.importID, bodyID: body, entityID: id.entityID),
                          kind: kind,
                          points: points.map { placement.point($0) },
@@ -337,6 +364,7 @@ extension STEP.BodyMesh {
                 as body: STEP.BodyID,
                 from oldOrigin: SIMD3<Double>,
                 to newOrigin: SIMD3<Double>) -> STEP.BodyMesh {
+
         var result = STEP.BodyMesh(id: body)
         result.positions = positions.map { position in
             SIMD3<Float>(placement.point(SIMD3<Double>(position) + oldOrigin) - newOrigin)
@@ -350,6 +378,7 @@ extension STEP.BodyMesh {
                           triangles: $0.triangles)
         }
         result.failedFaceIDs = failedFaceIDs
+
         return result
     }
 }

@@ -221,6 +221,7 @@ final class STEPAssemblyResolver {
     private func union(_ a: Int, _ b: Int) {
         let rootA = find(a)
         let rootB = find(b)
+        
         if rootA != rootB {
             parents[max(rootA, rootB)] = min(rootA, rootB)
         }

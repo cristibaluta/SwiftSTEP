@@ -34,9 +34,11 @@ enum STEPBasis {
         let lower = work + 2 * (p + 1)
         values[0] = 1
         let wantsDerivatives = derivatives != nil
+
         if wantsDerivatives && p == 1 {
             lower[0] = 1
         }
+
         for j in 1...p {
             left[j] = t - knots[k + 1 - j]
             right[j] = knots[k + j] - t
@@ -53,9 +55,11 @@ enum STEPBasis {
                 }
             }
         }
+
         guard let derivatives else {
             return
         }
+        
         for r in 0...p {
             var sum = 0.0
             if r >= 1 {
