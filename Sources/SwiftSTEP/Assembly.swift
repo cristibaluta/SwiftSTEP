@@ -28,8 +28,12 @@ extension STEP {
         /// could not be filled, when surfaces were not requested, or when the triangle cap was reached.
         public let mesh: BodyMesh?
 
-        public init(id: BodyID, info: BodyInfo, transform: simd_double4x4 = matrix_identity_double4x4, path: [String] = [],
-                    edges: [Edge], mesh: BodyMesh? = nil) {
+        public init(id: BodyID,
+                    info: BodyInfo,
+                    transform: simd_double4x4 = matrix_identity_double4x4,
+                    path: [String] = [],
+                    edges: [Edge],
+                    mesh: BodyMesh? = nil) {
             self.id = id
             self.info = info
             self.transform = transform
@@ -39,9 +43,13 @@ extension STEP {
         }
 
         /// The body entity's name string, as written in the file.
-        public var name: String? { info.name }
+        public var name: String? {
+            info.name
+        }
         /// Min/max of the body's edge points after placement.
-        public var bounds: Bounds? { info.bounds }
+        public var bounds: Bounds? {
+            info.bounds
+        }
         /// A label for lists: the occurrence path and body name, e.g. `Gearbox / Shaft / Die`.
         public var displayName: String {
             let parts = path + (name.map { [$0] } ?? [])
@@ -53,7 +61,10 @@ extension STEP {
     public struct StageTiming: Sendable {
         public let name: String
         public let seconds: Double
-        public init(name: String, seconds: Double) { self.name = name; self.seconds = seconds }
+        public init(name: String, seconds: Double) {
+            self.name = name
+            self.seconds = seconds
+        }
     }
 
     /// Every body of a file in one coordinate system. This is the result of `STEP.readAssembly`;
@@ -87,10 +98,16 @@ extension STEP {
             self.prototype = prototype
         }
 
-        public var triangleCount: Int { bodies.reduce(0) { $0 + ($1.mesh?.triangleCount ?? 0) } }
-        public var edgeCount: Int { bodies.reduce(0) { $0 + $1.edges.count } }
+        public var triangleCount: Int {
+            bodies.reduce(0) { $0 + ($1.mesh?.triangleCount ?? 0) }
+        }
+        public var edgeCount: Int {
+            bodies.reduce(0) { $0 + $1.edges.count }
+        }
 
-        public func body(_ id: BodyID) -> Body? { bodies.first { $0.id == id } }
+        public func body(_ id: BodyID) -> Body? {
+            bodies.first { $0.id == id }
+        }
 
         /// The bodies that are placements of one part (same representation and body entity).
         public func instances(of id: BodyID) -> [Body] {
@@ -132,6 +149,7 @@ extension STEP.Assembly {
         var model = STEP.SurfaceModel(origin: origin)
         model.bodies = bodies.compactMap { $0.mesh }
         model.unsurfacedBodies = bodies.filter { $0.mesh == nil }.map { $0.id }
+
         if let source = prototype?.surfaces {
             model.faceFailures = source.faceFailures
             model.reachableFaceCount = source.reachableFaceCount
@@ -143,7 +161,9 @@ extension STEP.Assembly {
 
     /// Edges the parts have that could not be extracted (before placement). 0 when the import was
     /// made without surfaces, which is when the part-level numbers are not kept.
-    public var skippedEdgeCount: Int { prototype?.edges.skippedEdgeCount ?? 0 }
+    public var skippedEdgeCount: Int {
+        prototype?.edges.skippedEdgeCount ?? 0
+    }
 }
 
 // MARK: - Building the result
@@ -153,13 +173,17 @@ extension STEP.Assembly {
     /// Moves every prototype body to where `resolution` places it. The prototypes (edges, and meshes
     /// when `surfaces` is given) are the untransformed import; a part placed several times is
     /// tessellated once and its mesh copied through each placement.
-    static func assemble(edges: STEP.EdgeModel, surfaces: STEP.SurfaceModel?,
-                         resolution: STEPAssemblyResolver.Resolution, options: STEP.Options) throws -> STEP.Assembly {
+    static func assemble(edges: STEP.EdgeModel,
+                         surfaces: STEP.SurfaceModel?,
+                         resolution: STEPAssemblyResolver.Resolution,
+                         options: STEP.Options) throws -> STEP.Assembly {
+
         var assembly = STEP.Assembly(importID: edges.importID,
                                      prototype: surfaces.map { STEP.Geometry(edges: edges, surfaces: $0) })
         assembly.header = edges.header
         assembly.indexedEntityCount = edges.indexedEntityCount
         assembly.placementCount = resolution.placementCount
+
         var diagnostics = edges.diagnostics + resolution.diagnostics + (surfaces?.diagnostics ?? [])
 
         let edgesByBody = Dictionary(grouping: edges.edges, by: { $0.id.bodyID })
@@ -177,9 +201,12 @@ extension STEP.Assembly {
         }
         var placed: [Placed] = []
         var bounds: STEP.Bounds?
+
         for instance in resolution.instances {
             try Task.checkCancellation()
-            guard let info = infoByBody[instance.prototype] else { continue }
+            guard let info = infoByBody[instance.prototype] else {
+                continue
+            }
             guard let placement = STEPPlacement(instance.matrix) else {
                 diagnostics.append(STEP.Diagnostic(entityID: instance.prototype.entityID,
                                                    message: "A placement of body #\(instance.prototype.entityID) is not a rotation with a uniform scale; the body is left out",
@@ -187,25 +214,36 @@ extension STEP.Assembly {
                 continue
             }
             let id = STEP.BodyID(representationID: instance.prototype.representationID,
-                                 entityID: instance.prototype.entityID, instance: instance.index)
+                                 entityID: instance.prototype.entityID,
+                                 instance: instance.index)
+
             let source = edgesByBody[instance.prototype] ?? []
             let moved = placement.isIdentity && instance.index == 0
                 ? source
                 : source.map { $0.placed(by: placement, body: id) }
+
             var own: STEP.Bounds?
             for edge in moved {
                 for point in edge.points {
-                    if own == nil { own = STEP.Bounds(min: point, max: point) } else { own?.include(point) }
+                    if own == nil {
+                        own = STEP.Bounds(min: point, max: point)
+                    } else {
+                        own?.include(point)
+                    }
                 }
             }
             if let own {
-                if bounds == nil { bounds = own } else {
+                if bounds == nil {
+                    bounds = own
+                } else {
                     bounds?.include(own.min)
                     bounds?.include(own.max)
                 }
             }
             placed.append(Placed(id: id, prototype: instance.prototype,
-                                 info: STEP.BodyInfo(id: id, contextID: info.contextID, unitScaleToMM: info.unitScaleToMM,
+                                 info: STEP.BodyInfo(id: id,
+                                                     contextID: info.contextID,
+                                                     unitScaleToMM: info.unitScaleToMM,
                                                      unitsAssumed: info.unitsAssumed,
                                                      uncertaintyMM: info.uncertaintyMM.map { $0 * placement.scale },
                                                      bounds: own, name: info.name),
